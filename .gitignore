@@ -1,0 +1,27 @@
+# ---- Local-only agent/session notes (never publish) ----
+AGENTS.md
+sessions*.md
+session*.md
+
+# ---- Local tooling ----
+.freebuff/
+.DS_Store
+Thumbs.db
+
+# ---- ESP-IDF build outputs ----
+build/
+*.bin.tmp
+*.elf
+*.map
+sdkconfig
+sdkconfig.old
+
+# ---- ESP-IDF managed components (auto-downloaded from dependencies.lock) ----
+managed_components/
+dependencies.lock.bak
+
+# ---- Local editor / OS files ----
+.vscode/
+.idea/
+*.swp
+*~

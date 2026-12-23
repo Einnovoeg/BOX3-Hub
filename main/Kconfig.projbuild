@@ -1,0 +1,48 @@
+menu "BOX3-Hub Configuration"
+
+    config BOX3_WIFI_SSID
+        string "WiFi SSID"
+        default "myssid"
+
+    config BOX3_WIFI_PASS
+        string "WiFi password"
+        default "mypassword"
+
+    config BOX3_ZIPCODE
+        string "ZIP code label (display only)"
+        default "98118"
+
+    config BOX3_WEATHER_LAT
+        string "Weather latitude (98118 = Seattle)"
+        default "47.5322"
+
+    config BOX3_WEATHER_LON
+        string "Weather longitude"
+        default "-122.2766"
+
+    config BOX3_TIMEZONE
+        string "POSIX TZ string"
+        default "PST8PDT,M3.2.0,M11.1.0"
+
+    config BOX3_WEATHER_USE_F
+        bool "Use Fahrenheit/mph (else Celsius/km/h)"
+        default y
+
+    config BOX3_WEATHER_INTERVAL_MIN
+        int "Weather refresh minutes"
+        default 15
+        range 5 120
+
+    config BOX3_VOICE_SR
+        bool "Enable ESP-SR wake-word (needs model partition)"
+        default n
+
+    config BOX3_WEB_USER
+        string "Web file server user (empty = open LAN)"
+        default ""
+
+    config BOX3_WEB_PASS
+        string "Web file server password"
+        default ""
+
+endmenu

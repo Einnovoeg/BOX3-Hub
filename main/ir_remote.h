@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// BOX3-Hub firmware — Copyright (C) 2026 Einnovoeg and contributors
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+#include <stddef.h>
+
+// NEC IR learn/send via RMT. BOX-3 SENSOR: TX=GPIO39, RX=GPIO38.
+void ir_init(bool has_sensor);
+bool ir_has_sensor(void);
+// Blocking learn with timeout (captures raw NEC addr+cmd). Returns false on timeout/no sensor.
+bool ir_learn(uint16_t *out_addr, uint16_t *out_cmd, int timeout_ms);
+// Send previously learned frame.
+bool ir_send(uint16_t addr, uint16_t cmd);
+// NVS persistence
+bool ir_load(uint16_t *addr, uint16_t *cmd);
+void ir_save(uint16_t addr, uint16_t cmd);
+void ir_clear(void);
+// IR signal logger: appends every learn/send + raw pulse dump to /sdcard/ir_log.csv
+// (falls back to /spiffs/ir_log.csv). Timestamped, viewable in Files + web server.
+void ir_log_event(const char *kind, uint16_t addr, uint16_t cmd, const char *raw);
+int ir_log_read(char *buf, int n); // latest log tail for UI

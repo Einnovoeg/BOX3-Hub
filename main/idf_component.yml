@@ -1,0 +1,5 @@
+dependencies:
+  espressif/esp-box-3: "^3.0.0"
+  espressif/cjson: "*"
+  espressif/mdns: "*"
+  espressif/usb: "*"
