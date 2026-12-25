@@ -102,8 +102,10 @@ This is **version 1.0.0**, a work in progress.
 - **LTE scanner:** available only as the separate firmware in
   `apps/nomodem/`, not as a hub tile. No LTE attach, SoftSIM, transmit, or
   live I/Q streaming.
-- **RAM headroom:** about 84 KB of internal heap is free at boot. Large new
-  in-hub features may need PSRAM or removal of other features.
+- **RAM headroom:** about 84 KB of internal heap was free at boot on an
+  earlier build (measured before the NimBLE memory changes). It was not
+  re-measured for this release. Large new in-hub features may need PSRAM or
+  removal of other features.
 - **Web server:** no upload, delete, or HTTPS. Use it only on a trusted LAN
   and set a web password.
 - **Weather/TLS:** weather and location lookups use plain HTTP.
@@ -111,10 +113,14 @@ This is **version 1.0.0**, a work in progress.
   it is off, the drawn fallback is shown.
 - **DOCK vs BRACKET/BREAD detection:** both look the same in software.
 - **16 MB flash / OTA:** no OTA update path. Flash over USB.
-- **Not verified on hardware in this release:** the final radio stop/start
-  changes and the About/README text changes were built, but not run on a
-  BOX-3. The earlier BLE fix also still needs a boot-log check on a unit
-  where it failed before. Please test and report results.
+- **Hardware verification:** the final 1.0.0 build (with the temporary BLE
+  self-test removed) is not flashed or tested on a BOX-3. Radio playback and
+  radio stop/start were checked only on a host computer with a recorded
+  stream, not on the speaker. The BLE memory fix is not yet confirmed on a
+  unit where the scan failed before. The geo/weather and auto timezone
+  changes are built but their on-device logs were not captured. An earlier
+  build of this release booted cleanly on a BOX-3 (display, touch and
+  `box3: ready` in the boot log). Please test and report results.
 
 ### Help wanted
 

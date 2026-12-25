@@ -145,16 +145,16 @@ texts are also included in the standard distribution of those projects.
 ## Art and media
 
 - `spiffs/idle_oni.jpg`, `assets/idle_oni_320x240.*` — skull/oni idle art
-  supplied by the project owner.
+  made for this project.
 - `spiffs/idle_skulls.jpg`, `assets/idle_skulls_320x240.*` — skull idle art
-  supplied by the project owner.
+  made for this project.
 - `assets/icon.png` — BOX3-Hub project icon made for this repository.
 - `assets/icons/*.svg` and `main/ui_icons.c` — 36 32x32 UI icons generated
   for this project by `tools/gen_ui_icons.py`; original work.
 - `main/ui_theme.c`, `main/ui_theme.h` — shared dark-CRT theme and widget
   helpers; original work for this project.
-- `assets/source/oni_chaos.png`, `assets/source/SkullPaper.png` — original source
-  art supplied by the project owner.
+- `assets/source/oni_chaos.png`, `assets/source/SkullPaper.png` — original
+  source art for the idle images.
 
 If you believe an asset is missing a credit, please open an issue and it will
 be fixed.

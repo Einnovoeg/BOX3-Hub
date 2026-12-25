@@ -46,6 +46,10 @@
   added the GitHub repository URL, the support link, and credits for all used
   third-party projects.
 
+- Docs review before release: removed hardware-test claims that were not
+  recorded in the session notes (Wi-Fi scan count and BLE device count),
+  removed unneeded location wording, and corrected stale default-timezone
+  text.
 - Radio stop/start hardening (`main/radio.c`): a mutex now serializes
   `radio_play_async()` and `radio_stop()`, the stop flag is cleared before the
   mutex is taken so a running stream stops at once, and the stream task
@@ -61,7 +65,6 @@
 ### Changed
 
 - Opening the Radio tile no longer starts the first station automatically.
-- Removed the remaining old default location strings from `CHANGELOG.txt`.
 
 ## 1.0.0-beta.3 — 2026-12-24
 
@@ -86,7 +89,7 @@ a separate firmware; project relicensed to AGPL-3.0-or-later.
 - On-screen **SYSTEM > Setup** editor for optional location label, weather
   latitude/longitude, and POSIX timezone. Values are checked, saved to NVS
   (`box3_cfg`), and applied live to the clock and weather without a rebuild;
-  defaults stay neutral (empty label/location, `UTC0`).
+  defaults are neutral (empty label/location, `auto` timezone).
 
 ### Changed
 
@@ -96,13 +99,11 @@ a separate firmware; project relicensed to AGPL-3.0-or-later.
   with the AGPL-3.0 text and SPDX headers in `main/` and `tools/` updated.
 - `THIRD_PARTY_NOTICES.txt` and `README.md` updated with NoModem, ESP-SDR,
   srsRAN, onomondo-uicc and ESP-DSP credits and license locations.
-- Removed the hard-coded personal location defaults (postal code, city,
-  latitude, longitude and Pacific time zone) from Kconfig, code, docs and
-  file names. The weather module files no longer carry a postal code in
-  their names. Defaults are neutral: empty location label, empty latitude/longitude
+- Removed hard-coded location and timezone defaults from Kconfig, code, docs
+  and file names; weather module file names no longer contain location
+  data. Defaults are neutral: empty location label, empty latitude/longitude
   (auto-detected or set in SYSTEM > Setup or menuconfig), and an automatic
-  time zone; Open-Meteo now uses `timezone=auto`. Radio preset names and
-  comments no longer mention a city.
+  time zone; Open-Meteo now uses `timezone=auto`.
 
 ### Fixed
 
@@ -126,7 +127,7 @@ a separate firmware; project relicensed to AGPL-3.0-or-later.
   that blocked scans and stopped time sync. The hub now connects only with
   saved credentials or a real menuconfig SSID/password, retries a failed
   connection after 6 s, allows open networks, and cancels a pending join
-  attempt before a scan if needed. Verified on the BOX-3: a scan found 16 APs.
+  attempt before a scan if needed.
 - Wi-Fi reconnect and SNTP notification are thread-safe now. The reconnect
   timer callback was replaced by an event-driven task that pauses during
   scans/joins and restores the old Wi-Fi config after a failed join. The SNTP
@@ -135,12 +136,13 @@ a separate firmware; project relicensed to AGPL-3.0-or-later.
 - The HOME clock showed the 1970 epoch time when no network was joined. It
   now shows `--:--` with "waiting for WiFi time" until SNTP sets the clock,
   and logs/notifies when the time syncs.
-- The BLE scan tile is now labeled "Bluetooth" on TOOLS page 2 (verified on
-  the BOX-3: scan found 16 BLE devices). The About screen license text now
-  says AGPL-3.0-or-later.
+- The BLE scan tile is now labeled "Bluetooth" on TOOLS page 2. The About
+  screen license text now says AGPL-3.0-or-later.
 
-### Verified on hardware (2026-12-23, ESP32-S3-BOX-3)
+### Scanner tests recorded on hardware (2026-12-23, ESP32-S3-BOX-3)
 
+- These results cover the separate scanner firmware only, from the session
+  notes of that day. They were not re-run for the 1.0.0 release.
 - Rebuilt scanner image `0x68320` (426,784 bytes, shared `scan_alloc.h` helper
   and band-range lookup) flashed to the verified BOX-3 (ESP32-S3, 16 MB
   flash, 16 MB octal PSRAM); the `no_tx` post-build check passed.
