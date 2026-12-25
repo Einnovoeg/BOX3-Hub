@@ -16,9 +16,11 @@ def ep_tag(name):
 
 def convert_one(src, outbase, fps, q, w, h, arate):
     mjpeg = outbase + ".mjpeg"; pcm = outbase + ".pcm"
-    # video -> mjpeg raw frames
+    # video -> mjpeg raw frames. yuvj420p is required: the on-device decoder
+    # (TJpgDec) does not support the 4:4:4 output ffmpeg picks by default.
     v = subprocess.run(["ffmpeg", "-y", "-i", src, "-vf", f"fps={fps},scale={w}:{h}",
-                        "-q:v", str(q), "-f", "mjpeg", "-"], capture_output=True)
+                        "-pix_fmt", "yuvj420p", "-q:v", str(q), "-f", "mjpeg", "-"],
+                       capture_output=True)
     if v.returncode != 0: print("video fail", src); return False
     data = v.stdout
     # split JPEGs by SOI marker

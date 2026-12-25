@@ -5,12 +5,14 @@
 #include <stdint.h>
 #include <stddef.h>
 
-// NEC IR learn/send via RMT. BOX-3 SENSOR: TX=GPIO39, RX=GPIO38.
+// NEC IR learn/send via RMT. BOX-3 SENSOR: TX=GPIO39, RX=GPIO38, 38 kHz carrier.
 void ir_init(bool has_sensor);
 bool ir_has_sensor(void);
-// Blocking learn with timeout (captures raw NEC addr+cmd). Returns false on timeout/no sensor.
+// Blocking learn with timeout: waits for one NEC frame and returns the raw
+// 16-bit address and command words (complement bytes kept as received).
+// Returns false on timeout, wrong protocol or no sensor.
 bool ir_learn(uint16_t *out_addr, uint16_t *out_cmd, int timeout_ms);
-// Send previously learned frame.
+// Transmit a NEC frame with the given address and command words.
 bool ir_send(uint16_t addr, uint16_t cmd);
 // NVS persistence
 bool ir_load(uint16_t *addr, uint16_t *cmd);

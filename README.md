@@ -42,6 +42,16 @@ If this firmware helps you, you can support the work at
   coordinates and UTC offset, saves them to NVS, then fetches the weather.
   Open-Meteo's `utc_offset_seconds` keeps the clock right across daylight
   saving. You can set the location and timezone in **SYSTEM > Setup**.
+- **IR remote (SENSOR base):** LEARN captures a NEC remote frame (RMT RX,
+  GPIO38), SEND transmits the saved code with a 38 kHz carrier (GPIO39), and
+  CLEAR removes it. Every learn/send is written to `/sdcard/ir_log.csv`.
+- **TV player:** plays `/sdcard/*.mjpeg` with a matching `.pcm` soundtrack
+  (format below). JPEG frames are decoded with TJpgDec (built into LVGL) to
+  a 320x240 canvas with CRT scanlines, light snow, a channel label, random
+  episode order, and a 1.5 s static burst between episodes. BACK stops it.
+- **Music player:** plays `.wav` (16-bit PCM, mono or stereo, 8-48 kHz) and
+  `.mp3` from `/sdcard/music` or `/spiffs/music`. Tap a track to play or stop
+  it; STOP and NEXT buttons are on the Music screen.
 - **Internet radio:** 569 plain-HTTP MP3 stations in 42 countries from
   [Radio Browser](https://www.radio-browser.info/). Pick a country, then a
   station. The hub opens the HTTP stream, skips ICY metadata, decodes MP3
@@ -64,7 +74,7 @@ If this firmware helps you, you can support the work at
 |------|---------|
 | BOX-3 alone | IDLE art, clock/weather, menu UI, WiFi, web server, net tools |
 | DOCK | USB-A host screen (camera/disk/HID) and Pmod |
-| SENSOR | Radar wake, AHT30 temperature/humidity, IR TX/RX, SD card, 18650 battery |
+| SENSOR | Radar wake, AHT30 temperature/humidity, IR learn/send (GPIO38/39), SD card, 18650 battery |
 | BRACKET/BREAD | Pmod only |
 
 Reboot after changing the base. Do not hot-swap bases.
@@ -77,12 +87,14 @@ This is **version 1.0.0**, a work in progress.
 
 ### Known bugs and limits
 
-- **IR learn/send:** RMT channels start, but the NEC decoder/encoder is still
-  a stub. Learn returns false and send transmits nothing.
-- **TV player:** the screen and timer run, but real MJPEG frame decode, PCM
-  audio, scanlines and static are not wired yet.
-- **Music player:** the track list works, but WAV/MP3 file playback is not
-  wired.
+- **IR/TV/music (new in this build):** NEC learn/send, TV playback and music
+  playback were built and their JPEG decode, MP3 decode and WAV parsing were
+  checked on a computer. They were not yet run on a BOX-3 with a SENSOR base
+  and an SD card. TV needs `.mjpeg` files converted with the updated
+  `tools/convert_episodes.py` (it adds `-pix_fmt yuvj420p`, which TJpgDec
+  needs); 4:4:4 JPEGs are rejected. TV audio assumes 44.1 kHz mono `.pcm`.
+  IR learn accepts standard NEC frames only (32 bits, no extended protocols
+  or repeat-code learning).
 - **Radio limits:** MP3 (Layer III) over plain HTTP only, from the built-in
   list. AAC, HLS, HTTPS-only stations, search, and favourites are not
   supported. A stream can be offline or change URL; the screen then shows
@@ -109,18 +121,24 @@ This is **version 1.0.0**, a work in progress.
 - **Web server:** no upload, delete, or HTTPS. Use it only on a trusted LAN
   and set a web password.
 - **Weather/TLS:** weather and location lookups use plain HTTP.
-- **Idle art:** `/spiffs/idle_*.jpg` needs the LVGL JPG decoder enabled. If
-  it is off, the drawn fallback is shown.
+- **Idle art:** `/spiffs/idle_*.jpg` needs the LVGL JPG decoder
+  (`CONFIG_LV_USE_TJPGD=y`, now in `sdkconfig.defaults`). If it is off, the
+  drawn fallback is shown.
 - **DOCK vs BRACKET/BREAD detection:** both look the same in software.
 - **16 MB flash / OTA:** no OTA update path. Flash over USB.
-- **Hardware verification:** the final 1.0.0 build (with the temporary BLE
-  self-test removed) is not flashed or tested on a BOX-3. Radio playback and
-  radio stop/start were checked only on a host computer with a recorded
-  stream, not on the speaker. The BLE memory fix is not yet confirmed on a
-  unit where the scan failed before. The geo/weather and auto timezone
-  changes are built but their on-device logs were not captured. An earlier
-  build of this release booted cleanly on a BOX-3 (display, touch and
-  `box3: ready` in the boot log). Please test and report results.
+- **Hardware verification:** the current build (IR learn/send, TV and music
+  playback, and the temporary BLE self-test removed) is flashed on the
+  BOX-3, but the chip stays in download mode after USB resets, so its boot
+  log was not captured and the on-device tests are still pending. Nothing in
+  the IR, TV or music features has run on a BOX-3 yet; only the host checks
+  (JPEG decode, WAV parser, MP3 decode, build) pass. Radio playback and radio
+  stop/start were checked only on a host computer with a recorded stream,
+  not on the speaker. The BLE memory fix is not yet confirmed on a unit
+  where the scan failed before. The geo/weather and auto timezone changes
+  are built but their on-device logs were not captured. An earlier build of
+  this release booted cleanly on a BOX-3 (display, touch and `box3: ready` in
+  the boot log). Please test and report results; the next release waits on
+  these tests.
 
 ### Help wanted
 
@@ -220,7 +238,8 @@ Details and changes from upstream are in
 
 ### TV format and converter
 
-`.mjpeg` = repeated `[u32 little-endian length][JPEG bytes]`.
+`.mjpeg` = repeated `[u32 little-endian length][JPEG bytes]`. Frames must be
+baseline JPEG in 4:2:0 (`yuvj420p`); TJpgDec rejects 4:4:4.
 `.pcm` = raw 44100 Hz 16-bit mono little-endian.
 
 ```bash

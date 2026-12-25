@@ -31,6 +31,8 @@ CONFIG_LV_FONT_MONTSERRAT_12=y
 CONFIG_LV_FONT_MONTSERRAT_16=y
 CONFIG_LV_FONT_MONTSERRAT_28=y
 CONFIG_LV_FONT_MONTSERRAT_48=y
+# JPEG decoder used for TV MJPEG frames (TJpgDec, ChaN).
+CONFIG_LV_USE_TJPGD=y
 CONFIG_BOX3_TIMEZONE="auto"
 # BLE: scan-only use, so trim NimBLE RAM on the radio shared with WiFi.
 # The four role options stay at their defaults (all y): ESP-IDF 5.4 fails to

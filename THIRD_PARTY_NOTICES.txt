@@ -24,7 +24,7 @@ GPLv3 and AGPLv3 works).
 | [ESP-IDF](https://github.com/espressif/esp-idf) | Espressif Systems | Apache-2.0 | Build system, drivers, WiFi, HTTP server/client, FreeRTOS, mbedTLS. |
 | [micro-mp3](https://github.com/esphome-libs/micro-mp3) | Kevin Ahrendt / esphome-libs (Open Home Foundation) | Apache-2.0 | Streaming MP3 decoder used for internet radio in `main/mp3_stream.cpp` (C wrapper) and `main/radio.c`. Forks the [OpenCore MP3 decoder](https://android.googlesource.com/platform/external/opencore/) (PacketVideo, Apache-2.0). |
 | [esp-box-3 BSP](https://components.espressif.com/components/espressif/esp-box-3) | Espressif Systems | Apache-2.0 | Board support package (display, touch, codec, SD, buttons). |
-| [LVGL](https://github.com/lvgl/lvgl) | LVGL Kft. and contributors | MIT | Embedded GUI toolkit. |
+| [LVGL](https://github.com/lvgl/lvgl) | LVGL Kft. and contributors | MIT | Embedded GUI toolkit. Includes [TJpgDec](http://elm-chan.org/fsw/tjpgd/00index.html) by ChaN (free software, no restriction on use) used for TV JPEG frames in `main/tv_player.c`. |
 | [cJSON](https://github.com/DaveGamble/cJSON) | Dave Gamble and contributors | MIT | JSON parsing for weather and tooling. |
 
 ### Modifications to Martin78b/corem5s3-tv

@@ -2,9 +2,9 @@
 // BOX3-Hub firmware — Copyright (C) 2026 Einnovoeg and contributors
 #pragma once
 #include <stdbool.h>
-// MP3/WAV player: plays /sdcard/music/* + /spiffs/music/* via speaker.
-// WAV (16-bit PCM) fully streamed; MP3 via helix/esp_audio_codec when linked
-// (idf_component.yml can add espressif/esp_audio_codec), else skipped w/ notice.
+// Music player: plays /sdcard/music/*.mp3|*.wav and /spiffs/music/* via the
+// speaker. WAV must be 16-bit PCM (mono or stereo, 8-48 kHz) and is streamed
+// directly. MP3 is decoded with the micro_mp3 wrapper (main/mp3_stream.cpp).
 void mp3_init(void);
 int mp3_count(void);
 const char *mp3_name(int i);

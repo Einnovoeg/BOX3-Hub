@@ -1,5 +1,51 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **IR NEC learn/send** (`main/ir_remote.c`, IR tile in `main/ui_menu.c`):
+  learns a 32-bit NEC frame from the RMT receiver (GPIO38) with tolerance
+  checks, saves the address/command in NVS, and transmits it on GPIO39 with
+  a 38 kHz carrier. Every learn and send is logged to `/sdcard/ir_log.csv`
+  (raw pulse timings on learn). The IR screen now has LEARN, SEND and CLEAR
+  buttons plus a status line and scrollable log tail. Learn runs in its own
+  task and times out after 8 s.
+- **TV playback** (`main/tv_player.c`): opens `/sdcard/*.mjpeg` and the
+  matching `.pcm`, decodes each JPEG with TJpgDec (LVGL's built-in decoder,
+  enabled with `CONFIG_LV_USE_TJPGD=y`) into a 320x240 RGB565 PSRAM
+  framebuffer shown on a full-screen LVGL canvas, adds scanlines and light
+  noise, plays the 44.1 kHz mono soundtrack as stereo on the speaker, shows a
+  channel OSD, shuffles episodes, and shows a static burst between them. A
+  BACK button stops playback. `tools/convert_episodes.py` now forces
+  `yuvj420p`, which TJpgDec requires.
+- **Music playback** (`main/mp3_player.c`): streams 16-bit PCM WAV (mono or
+  stereo, 8-48 kHz) and decodes MP3 with the micro_mp3 wrapper. The Music
+  screen has track tap-to-play/stop, STOP and NEXT buttons, and a status
+  line; the tile no longer auto-plays the first track.
+- Going to sleep (IDLE) now stops the radio, TV and music players.
+
+### Fixed
+
+- `mp3_stop()` released the audio lock even when another owner (radio/TV)
+  held it. Stop handling now uses a stop flag, a mutex and a task wait, the
+  same way as the radio player.
+- TV player: a speaker write error muted the sound and skipped
+  `audio_unlock()`, locking out radio and music. The lock state is now
+  tracked separately and always released when an episode ends.
+- TV player: leaving the TV screen through HOME, MENU or sleep did not stop
+  the video task or free the 153 KB framebuffer, so the task could draw into
+  a deleted canvas. New `tv_close_screen()` (called from `ui_menu.c` after
+  `tv_stop()`) frees the framebuffer and clears the canvas pointers; HOME,
+  MENU and sleep stop the task first.
+- Music player: a folder rescan reset the next-track position, so NEXT
+  played track 0. The position now follows the playing track. Mono WAV block
+  length rounding fixed (keeps the last whole sample).
+- IR remote: a frame received before LEARN was pressed could sit in the RMT
+  queue and be learned at once. The queue is cleared at the start of learn,
+  and the `s_rx_armed` flag written by the receive ISR is now `volatile`.
+  Removed an unused parameter from the symbol helper.
+
 ## 1.0.0 — 2026-12-25
 
 ### Added

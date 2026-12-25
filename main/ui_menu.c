@@ -26,6 +26,8 @@
 #include "bsp/esp-box-3.h"
 #include "lvgl.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -121,18 +123,113 @@ static void sensor_detail(void) {
   show_text_icon(&ui_icon_sensors, "Sensor Detail", buf);
 }
 
+// ---- IR remote screen -----------------------------------------------------
+// Three buttons: LEARN waits up to 8 s for a NEC frame, SEND transmits the
+// saved code, CLEAR removes it from NVS. The log tail scrolls below.
+static lv_obj_t *s_ir_status = NULL;
+static volatile bool s_ir_busy = false;
+
+static void ir_set_status(const char *text) {
+  if (!bsp_display_lock(200)) return; // 200 ms timeout (milliseconds)
+  if (s_ir_status) lv_label_set_text(s_ir_status, text);
+  bsp_display_unlock();
+}
+
+static void ir_status_deleted_cb(lv_event_t *e) {
+  if (lv_event_get_target(e) == s_ir_status) s_ir_status = NULL;
+}
+
+static void ir_learn_task(void *a) {
+  (void)a;
+  uint16_t va = 0, vc = 0;
+  bool ok = ir_learn(&va, &vc, 8000);
+  if (ok) {
+    ir_save(va, vc);
+    char m[64];
+    snprintf(m, sizeof(m), "Learned 0x%04x / 0x%04x (saved)", va, vc);
+    ir_set_status(m);
+    notify_push("IR", m);
+  } else {
+    ir_set_status("No NEC code seen. Try again.");
+    notify_push("IR", "Learn timeout");
+  }
+  s_ir_busy = false;
+  vTaskDelete(NULL);
+}
+
+static void ir_learn_cb(lv_event_t *e) {
+  (void)e;
+  if (s_ir_busy) return;
+  s_ir_busy = true;
+  ir_set_status("Point remote at BOX and press a button...");
+  if (xTaskCreate(ir_learn_task, "ir_learn", 4096, NULL, 5, NULL) != pdPASS) {
+    s_ir_busy = false;
+    ir_set_status("Learn task failed to start");
+  }
+}
+
+static void ir_send_cb(lv_event_t *e) {
+  (void)e;
+  if (s_ir_busy) return;
+  uint16_t a = 0, c = 0;
+  if (!ir_load(&a, &c)) {
+    ir_set_status("No saved code. Learn one first.");
+    return;
+  }
+  char m[64];
+  if (ir_send(a, c)) snprintf(m, sizeof(m), "Sent 0x%04x / 0x%04x", a, c);
+  else snprintf(m, sizeof(m), "Send failed");
+  ir_set_status(m);
+}
+
+static void ir_clear_cb(lv_event_t *e) {
+  (void)e;
+  if (s_ir_busy) return;
+  ir_clear();
+  ir_set_status("Code cleared");
+}
+
+static void ir_back_cb(lv_event_t *e) {
+  (void)e;
+  ui_menu_show_drawer();
+}
+
 static void ir_screen(void) {
-  char buf[640];
   if (!ir_has_sensor()) {
     show_text_icon(&ui_icon_ir, "IR Remote",
                    "Need SENSOR base.\nTX39 RX38, 1-1.5m.\nLearn 4x ON/OFF then send.\nLog at /sdcard/ir_log.csv");
     return;
   }
-  uint16_t a, c; bool has = ir_load(&a, &c);
-  char log[320]; ir_log_read(log, sizeof(log));
-  snprintf(buf, sizeof(buf), "%s 0x%04x/0x%04x\n\n--- ir_log.csv tail ---\n%s",
-           has ? "Saved" : "No code", a, c, log);
-  show_text_icon(&ui_icon_ir, "IR + Logger", buf);
+  lv_obj_t *c = ui_page_begin(s_scr, &ui_icon_ir, "IR Remote", "NEC", ir_back_cb, NULL);
+  lv_obj_t *lrn = ui_button(c, NULL, "LEARN", UI_ACCENT, ir_learn_cb, NULL);
+  lv_obj_align(lrn, LV_ALIGN_TOP_LEFT, 4, 4);
+  lv_obj_t *snd = ui_button(c, NULL, "SEND", UI_GREEN, ir_send_cb, NULL);
+  lv_obj_align(snd, LV_ALIGN_TOP_LEFT, 98, 4);
+  lv_obj_t *clr = ui_button(c, NULL, "CLEAR", UI_RED, ir_clear_cb, NULL);
+  lv_obj_align(clr, LV_ALIGN_TOP_LEFT, 184, 4);
+
+  uint16_t a = 0, c2 = 0;
+  bool has = ir_load(&a, &c2);
+  char buf[96];
+  snprintf(buf, sizeof(buf), "%s 0x%04x / 0x%04x", has ? "Saved" : "No code", a, c2);
+  lv_obj_t *st = ui_label(c, buf, &lv_font_montserrat_12, UI_AMBER);
+  lv_label_set_long_mode(st, LV_LABEL_LONG_DOT);
+  lv_obj_set_width(st, 306);
+  lv_obj_align(st, LV_ALIGN_TOP_LEFT, 6, 42);
+  s_ir_status = st;
+  lv_obj_add_event_cb(st, ir_status_deleted_cb, LV_EVENT_DELETE, NULL);
+
+  // Scrollable log tail from /sdcard/ir_log.csv (or /spiffs fallback).
+  lv_obj_t *card = ui_card(c);
+  lv_obj_set_size(card, 304, 118);
+  lv_obj_align(card, LV_ALIGN_TOP_MID, 0, 66);
+  lv_obj_set_scrollbar_mode(card, LV_SCROLLBAR_MODE_AUTO);
+  char log[320];
+  ir_log_read(log, sizeof(log));
+  lv_obj_t *lg = ui_label(card, log, &lv_font_montserrat_10, UI_MUTED);
+  lv_label_set_long_mode(lg, LV_LABEL_LONG_WRAP);
+  lv_obj_set_width(lg, 284);
+  lv_obj_align(lg, LV_ALIGN_TOP_LEFT, 0, 0);
 }
 
 static void on_tile(lv_event_t *e) {
@@ -178,7 +275,12 @@ static void on_tile(lv_event_t *e) {
     if (!tv_has_episodes())
       show_text_icon(&ui_icon_tv, "TV",
                      "No .mjpeg on SD.\npython3 tools/convert_episodes.py -i ~/Videos -o /Volumes/SDCARD\nPlays MJPEG+PCM 15fps CRT shuffle.");
-    else { tv_play_async(); show_text_icon(&ui_icon_tv, "TV", "Playing shuffled episodes.\nStatic between eps, CH OSD.\nSTOP via Voice/tile."); }
+    else {
+      bsp_display_lock(0);
+      bool ok = tv_screen(s_scr);
+      bsp_display_unlock();
+      if (ok) tv_play_async();
+    }
   }
   else if (!strcmp(id, "voice")) {
     voice_listen_async();
@@ -186,7 +288,7 @@ static void on_tile(lv_event_t *e) {
                    voice_present() ? "Listening 6s...\nsay: menu/home/play/radio/tv/stop"
                                    : "No mic.\nBOOT-hold = push-to-talk (stub).");
   }
-  else if (!strcmp(id, "music")) { bsp_display_lock(0); mp3_screen(s_scr); bsp_display_unlock(); mp3_play_async(0); }
+  else if (!strcmp(id, "music")) { bsp_display_lock(0); mp3_screen(s_scr); bsp_display_unlock(); }
   else if (!strcmp(id, "radio")) { bsp_display_lock(0); radio_screen(s_scr); bsp_display_unlock(); }
   else if (!strcmp(id, "web")) {
     snprintf(buf, sizeof(buf), "Web files:\n%s\nbox3-hub.local\n\n/sdcard + /spiffs browse\n/dl?f=... download\nTV/Music/IR logs included", webfs_url());
@@ -233,7 +335,12 @@ void ui_menu_init(base_type_t base, bool has_sd) {
 
 void ui_menu_show_idle(void) {
   app_state_set(UI_IDLE);
+  // Going to sleep stops any media that draws on the screen or holds audio.
+  tv_stop();
+  radio_stop();
+  mp3_stop();
   bsp_display_lock(0);
+  tv_close_screen(); // free the TV framebuffer after the player task stopped
   idle_screen_show(s_scr);
   // Tap anywhere -> home. The hit layer is a child, so it is removed with the
   // next lv_obj_clean() and does not stack callbacks on the screen itself.
@@ -250,6 +357,10 @@ void ui_menu_show_home(void) {
   app_state_set(UI_HOME);
   notify_mark_read();
   bsp_display_lock(0);
+  // The home screen replaces anything on the display: stop the TV task so it
+  // cannot draw into a deleted canvas, then release its framebuffer.
+  tv_stop();
+  tv_close_screen();
   home_clock_show(s_scr);
   lv_obj_t *m = ui_button(s_scr, &ui_icon_menu, "MENU", UI_ACCENT, cb_drawer, NULL);
   lv_obj_align(m, LV_ALIGN_BOTTOM_LEFT, 8, -8);
@@ -261,6 +372,9 @@ void ui_menu_show_home(void) {
 void ui_menu_show_drawer(void) {
   app_state_set(UI_MENU);
   bsp_display_lock(0);
+  // Same as HOME: leaving the TV screen stops the video task first.
+  tv_stop();
+  tv_close_screen();
   lv_obj_t *c = ui_page_begin(s_scr, &ui_icon_skull, "BOX3-HUB", s_page_names[s_page], NULL, NULL);
 
   // 4 x 3 icon tiles per page.
