@@ -1,5 +1,14 @@
 dependencies:
-  espressif/esp-box-3: "^3.0.0"
-  espressif/cjson: "*"
-  espressif/mdns: "*"
-  espressif/usb: "*"
+  espressif/esp-box-3: ^3.0.0
+  espressif/cjson: '*'
+  espressif/mdns: '*'
+  # ESP-IDF 5.4.x still ships the USB host stack in its built-in "usb"
+  # component. ESP-IDF 6.x removed it, so fetch espressif/usb there.
+  # (espressif/usb 1.4.1 does not compile with ESP-IDF 5.4.1.)
+  espressif/usb:
+    version: '*'
+    rules:
+    - if: idf_version >=6.0
+  # Streaming MP3 decoder (Apache-2.0, forked from OpenCore). Chosen over the
+  # Helix decoder because Helix's RPSL license forbids use with GPL/AGPL code.
+  esphome/micro-mp3: ^0.6.2

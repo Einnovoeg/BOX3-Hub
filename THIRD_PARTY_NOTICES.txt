@@ -1,0 +1,174 @@
+# Third-Party Notices
+
+BOX3-Hub is licensed under the **GNU Affero General Public License v3.0 or
+later** (`AGPL-3.0-or-later`). See [LICENSE](LICENSE). This file lists
+third-party software and art used by the project and the credit required by
+each license.
+
+The receive-only radio firmware in `apps/nomodem/` comes from NoModem
+(AGPL-3.0-or-later) and ESP-SDR (GPL-3.0-or-later) code. Those licenses are
+compatible with AGPL-3.0-or-later (GPLv3/AGPLv3 section 13 permits combining
+GPLv3 and AGPLv3 works).
+
+## Upstream projects
+
+| Project | Author | License | Use in BOX3-Hub |
+|---------|--------|---------|-----------------|
+| [Martin78b/corem5s3-tv](https://github.com/Martin78b/corem5s3-tv) | Martin78b | GPL-3.0 | TV player concept, `.mjpeg` + `.pcm` file format, CRT/shuffle/OSD idea, and `tools/convert_episodes.py` workflow. Ported to the ESP32-S3-BOX-3 in `main/tv_player.c` and `main/tv_player.h`. See "Modifications" below. |
+| [7h30th3r0n3/Evil-M5project](https://github.com/7h30th3r0n3/Evil-M5project) | 7h30th3r0n3 | MIT | Diagnostic tool concepts reimplemented for ESP-IDF in `main/evil_tools.c` and `main/ble_scan.c`: WiFi scan list, 2.4 GHz channel histogram, open/WEP network finder, passive deauth and probe-request counters, ARP host sweep, gateway TCP port scan, ICMP ping, BLE advertisement scan, wardrive CSV log, and system info. Only the passive/lawful subset was ported; no deauth, beacon spam, evil-twin, karma, portal, or handshake modules. See "Evil-M5project" below. |
+| [jonathanmuller/NoModem](https://github.com/jonathanmuller/NoModem) | jonathanmuller and contributors | AGPL-3.0-or-later | Receive-only LTE cell scanner (`apps/cell_scan`) and ESP32-S3 radio driver (`components/esp_sdr`, `components/sdr_os`, `components/lte_phy`, `components/lte20`, `components/phy10`, `components/lte_ue`, `components/lte_netif`, `components/board_xtal`) vendored in `apps/nomodem/`, commit `5fafc6b566c5b2a5457227e894360e659196ed0e`. See "NoModem and ESP-SDR" below. |
+| [ESPARGOS/esp-sdr](https://github.com/ESPARGOS/esp-sdr) | ESPARGOS project (Florian Euchner, Zoltan Doczi, 14sea and contributors) | GPL-3.0-or-later | ESP32-S3 software-defined radio capture, tuning and radio-control code. `apps/nomodem/components/esp_sdr` is NoModem's port of esp-sdr via [esp-sdr-zephyr](https://github.com/cyber-murmel/esp-sdr-zephyr); tuning tables and license in `apps/nomodem/third_party/esp-sdr` (commit `1fe55351036337359bcac1ccca6db04c32fde4f8`). |
+| [srsRAN_4G](https://github.com/srsran/srsRAN_4G) | Software Radio Systems Limited | AGPL-3.0 | 22 LTE PHY headers in `apps/nomodem/third_party/srsran` (commit `cc8f48a78464c4f1ac70201073279296caa827fd`). Files in `components/lte_phy` and `components/lte20` that carry srsRAN's copyright line are derived from srsRAN code (AGPL-3.0). |
+| [onomondo-uicc](https://github.com/onomondo/onomondo-uicc) | Onomondo ApS | GPL-3.0; Milenage/AES files also BSD-3-Clause | SoftSIM profile parsing, Milenage and AES files in `apps/nomodem/third_party/onomondo-uicc` (commit `74886dcd73e3b0a3a5431cf1def06006e854de1c`), used by the `lte_ue` component. |
+| [esp-dsp](https://github.com/espressif/esp-dsp) | Espressif Systems | Apache-2.0 | Two ESP32-S3 FFT kernels and their headers in `apps/nomodem/third_party/esp-dsp` (commit `3c8ac0fdfec83740b783e200862c8d0c056de0ad`). |
+| [ESP-IDF](https://github.com/espressif/esp-idf) | Espressif Systems | Apache-2.0 | Build system, drivers, WiFi, HTTP server/client, FreeRTOS, mbedTLS. |
+| [micro-mp3](https://github.com/esphome-libs/micro-mp3) | Kevin Ahrendt / esphome-libs (Open Home Foundation) | Apache-2.0 | Streaming MP3 decoder used for internet radio in `main/mp3_stream.cpp` (C wrapper) and `main/radio.c`. Forks the [OpenCore MP3 decoder](https://android.googlesource.com/platform/external/opencore/) (PacketVideo, Apache-2.0). |
+| [esp-box-3 BSP](https://components.espressif.com/components/espressif/esp-box-3) | Espressif Systems | Apache-2.0 | Board support package (display, touch, codec, SD, buttons). |
+| [LVGL](https://github.com/lvgl/lvgl) | LVGL Kft. and contributors | MIT | Embedded GUI toolkit. |
+| [cJSON](https://github.com/DaveGamble/cJSON) | Dave Gamble and contributors | MIT | JSON parsing for weather and tooling. |
+
+### Modifications to Martin78b/corem5s3-tv
+
+`main/tv_player.c` is an independent C port for LVGL + ESP-IDF, not a copy of
+upstream source. It preserves the upstream file format and playback concept.
+The full source of this port is published in this repository under GPL-3.0,
+satisfying the license of the original work. Any redistribution of binaries
+must include this source and this notice.
+
+### Evil-M5project (MIT)
+
+`main/evil_tools.c` and `main/ble_scan.c` are independent ESP-IDF/LVGL
+implementations of diagnostic ideas and screen concepts from Evil-M5project.
+No M5Stack/Arduino source files were copied into this repository. The
+upstream project is MIT-licensed and its notice is reproduced here:
+
+```
+MIT License
+
+Copyright (c) 2023-2026 7h30th3r0n3
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### micro-mp3 (Apache-2.0)
+
+`main/mp3_stream.cpp` only wraps the public `micro_mp3::Mp3Decoder` class
+from the `esphome/micro-mp3` component (version 0.6.2) for C callers. The
+decoder source is not stored in this repository; it is downloaded at build
+time and ships its own `LICENSE` and `NOTICE` files. micro-mp3 is Copyright
+2026 Kevin Ahrendt and includes software from the OpenCore MP3 decoder
+(Copyright 1998-2009 PacketVideo, Apache-2.0). The earlier candidate,
+chmorgan/esp-libhelix-mp3, was not used: the Helix decoder is under the
+RealNetworks RPSL/RCSL license, which forbids use with GPL/AGPL code.
+
+### NoModem and ESP-SDR (apps/nomodem)
+
+`apps/nomodem/` is a vendored subset of NoModem (AGPL-3.0-or-later, upstream
+commit `5fafc6b566c5b2a5457227e894360e659196ed0e`). Its radio driver is a port
+of [ESPARGOS/esp-sdr](https://github.com/ESPARGOS/esp-sdr) (GPL-3.0-or-later)
+via [esp-sdr-zephyr](https://github.com/cyber-murmel/esp-sdr-zephyr).
+Copyrights stay with their upstream authors and are kept in each file's SPDX
+header. The full AGPL-3.0 text is in `apps/nomodem/LICENSE`; the GPL-3.0 text
+is in `apps/nomodem/third_party/esp-sdr/LICENSE` and
+`third_party/onomondo-uicc/LICENSE`; the AGPL-3.0 text for srsRAN is in
+`third_party/srsran/LICENSE`; BSD-3-Clause is in
+`third_party/onomondo-uicc/BSD-3-Clause`; Apache-2.0 is in
+`third_party/esp-dsp/LICENSE`. `apps/nomodem/third_party/README.txt` lists each
+pinned upstream commit and file set.
+
+The following changes were made for BOX3-Hub:
+
+- Only the receive-only `cell_scan` app is kept (the `lte_sockets` and `mhz20`
+  apps, docs, example `private/` folder, scripts and host tests were removed).
+  The post-build `no_tx.cmake` check confirms no transmit entry point is
+  linked into the image.
+- Compatibility fixes for ESP-IDF 5.4.1: `esp_hal_usb`/`esp_hal_uart` ->
+  `hal`/`esp_hw_support`; fallback `CMPLXF` and `EKEYREJECTED`; `void` return
+  for the lwIP input callback; and CMake force-include options that work in
+  paths with spaces. Details are in `apps/nomodem/README.txt`.
+- NoModem's file headers and srsRAN copyright lines were kept unchanged.
+
+The scanner is a separate firmware, not part of the BOX3-Hub image. See
+`apps/nomodem/README.txt` for why (radio capture banks need 192 KB of internal
+SRAM and CPU core 1) and for build and flash steps.
+
+## ESP Component Registry dependencies
+
+These components are declared in `main/idf_component.yml` and pinned in
+`dependencies.lock`. They are downloaded at build time and are **not** stored
+in this repository. All are Apache-2.0 except LVGL (MIT) and cJSON (MIT).
+
+| Component | Version | License | Author |
+|-----------|---------|---------|--------|
+| espressif/aht30 | 1.0.0~1 | Apache-2.0 | Espressif Systems |
+| espressif/button | 4.2.3 | Apache-2.0 | Espressif Systems |
+| espressif/cjson | 1.7.19~2 | MIT | Espressif Systems (cJSON by Dave Gamble) |
+| espressif/cmake_utilities | 0.5.3 | Apache-2.0 | Espressif Systems |
+| esphome/micro-mp3 | 0.6.2 | Apache-2.0 | Kevin Ahrendt / esphome-libs (forks PacketVideo OpenCore MP3 decoder, Apache-2.0) |
+| espressif/esp-box-3 | 3.2.1 | Apache-2.0 | Espressif Systems |
+| espressif/esp_codec_dev | 1.5.11 | Apache-2.0 | Espressif Systems |
+| espressif/esp_lcd_ili9341 | 2.1.0 | Apache-2.0 | Espressif Systems |
+| espressif/esp_lcd_touch | 1.2.1 | Apache-2.0 | Espressif Systems |
+| espressif/esp_lcd_touch_gt911 | 1.2.2 | Apache-2.0 | Espressif Systems |
+| espressif/esp_lcd_touch_tt21100 | 1.2.1 | Apache-2.0 | Espressif Systems |
+| espressif/esp_lvgl_port | 2.9.3 | Apache-2.0 | Espressif Systems |
+| espressif/i2c_bus | 1.5.2 | Apache-2.0 | Espressif Systems |
+| espressif/icm42670 | 2.1.0~1 | Apache-2.0 | Espressif Systems |
+| espressif/mdns | 1.16.1 | Apache-2.0 | Espressif Systems |
+| espressif/sensor_hub | 0.1.5 | Apache-2.0 | Espressif Systems |
+| espressif/usb | 1.4.1 | Apache-2.0 | Espressif Systems |
+| lvgl/lvgl | 9.6.1 | MIT | LVGL Kft. |
+
+Exact resolved versions are recorded in `dependencies.lock`. `espressif/usb`
+is requested only when building with ESP-IDF 6.x, which has no built-in `usb`
+component. With ESP-IDF 5.4.x the built-in IDF `usb` component is used; it is
+covered by the ESP-IDF license above. Each component
+ships its own license file in its component directory; the Apache-2.0 and MIT
+texts are also included in the standard distribution of those projects.
+
+## Art and media
+
+- `spiffs/idle_oni.jpg`, `assets/idle_oni_320x240.*` — skull/oni idle art
+  supplied by the project owner.
+- `spiffs/idle_skulls.jpg`, `assets/idle_skulls_320x240.*` — skull idle art
+  supplied by the project owner.
+- `assets/icon.png` — BOX3-Hub project icon made for this repository.
+- `assets/icons/*.svg` and `main/ui_icons.c` — 36 32x32 UI icons generated
+  for this project by `tools/gen_ui_icons.py`; original work.
+- `main/ui_theme.c`, `main/ui_theme.h` — shared dark-CRT theme and widget
+  helpers; original work for this project.
+- `assets/source/oni_chaos.png`, `assets/source/SkullPaper.png` — original source
+  art supplied by the project owner.
+
+If you believe an asset is missing a credit, please open an issue and it will
+be fixed.
+
+## External services and streams (runtime, not bundled)
+
+- Weather: [Open-Meteo](https://open-meteo.com/) free API (CC BY 4.0 data).
+- Radio directory: station names, genres and stream URLs are generated from
+  the community-run [Radio Browser](https://www.radio-browser.info/) directory
+  by `tools/gen_radio_stations.py` into `main/radio_stations.h`. Streams are
+  hosted by their broadcasters, are not redistributed by this project, and
+  are for personal listening only.
+- Location auto-detect: when latitude/longitude are empty, the hub queries
+  `http://ip-api.com/json/` (free non-commercial endpoint) for city,
+  coordinates and UTC offset. No API key is used. Set the location in
+  SYSTEM > Setup to avoid this request.
+- Time: NTP (`pool.ntp.org`).

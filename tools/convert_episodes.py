@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Convert episodes to BOX3-Hub TV format (same as Martin78b/corem5s3-tv).
 .mjpeg = [u32 LE len][JPEG]...  .pcm = raw 44100 s16 mono LE.
 Usage: python3 convert_episodes.py -i ~/Videos -o /Volumes/SDCARD --fps 15 --quality 8

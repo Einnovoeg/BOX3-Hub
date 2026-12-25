@@ -1,9 +1,10 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // BOX3-Hub firmware — Copyright (C) 2026 Einnovoeg and contributors
 #include "mp3_player.h"
 #include "audio_out.h"
 #include "notify.h"
-#include "bsp/esp-box-3.h"
+#include "ui_menu.h"
+#include "ui_theme.h"
 #include "lvgl.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -58,24 +59,31 @@ void mp3_play_async(int idx) {
   xTaskCreate(play_task, "mp3", 8192, NULL, 5, NULL);
 }
 void mp3_next(void) { if (s_n) mp3_play_async((s_idx + 1) % s_n); }
+
+// Top-bar BACK returns to the menu drawer so touch users are not trapped.
+static void mp3_back_cb(lv_event_t *e) {
+  (void)e;
+  ESP_LOGI(TAG, "BACK -> menu drawer");
+  ui_menu_show_drawer(); // also sets state to UI_MENU
+}
+
 void mp3_screen(void *p) {
   lv_obj_t *scr = (lv_obj_t *)p;
-  lv_obj_clean(scr);
-  lv_obj_t *t = lv_label_create(scr);
-  lv_label_set_text(t, "MP3 Player");
-  lv_obj_set_style_text_font(t, &lv_font_montserrat_16, 0);
-  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 8);
+  lv_obj_t *c = ui_page_begin(scr, &ui_icon_music, "Music", "MP3", mp3_back_cb, NULL);
   scan();
-  lv_obj_t *l = lv_list_create(scr);
-  lv_obj_set_size(l, 300, 170);
-  lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 32);
+  lv_obj_t *l = lv_list_create(c);
+  lv_obj_set_size(l, 304, 190);
+  lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 4);
   for (int i = 0; i < s_n && i < 30; i++) {
     lv_obj_t *b = lv_list_add_btn(l, NULL, s_files[i]);
     lv_obj_add_event_cb(b, NULL, LV_EVENT_CLICKED, NULL);
   }
   if (!s_n) {
-    lv_obj_t *e = lv_label_create(scr);
-    lv_label_set_text(e, "No tracks.\n/sdcard/music/*.mp3");
+    lv_obj_t *e = ui_label(c, "No tracks.\n/sdcard/music/*.mp3",
+                           &lv_font_montserrat_12, UI_MUTED);
+    lv_label_set_long_mode(e, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(e, 260);
+    lv_obj_set_style_text_align(e, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(e, LV_ALIGN_CENTER, 0, 0);
   }
 }

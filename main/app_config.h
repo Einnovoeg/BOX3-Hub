@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // BOX3-Hub firmware — Copyright (C) 2026 Einnovoeg and contributors
 #pragma once
 #include "sdkconfig.h"
@@ -16,24 +16,26 @@
 #define BOX3_I2C_SDA  8
 #define BOX3_I2C_SCL  18
 
-// 98118 defaults (overridable in menuconfig)
+// Neutral defaults (no personal location). Override in menuconfig.
 #ifndef CONFIG_BOX3_WIFI_SSID
 #define CONFIG_BOX3_WIFI_SSID "myssid"
 #endif
 #ifndef CONFIG_BOX3_WIFI_PASS
 #define CONFIG_BOX3_WIFI_PASS "mypassword"
 #endif
+// Display-only location label (for example "Home" or a city name). Empty = no label.
 #ifndef CONFIG_BOX3_ZIPCODE
-#define CONFIG_BOX3_ZIPCODE "98118"
+#define CONFIG_BOX3_ZIPCODE ""
 #endif
+// Weather location: empty means auto-detect from the network, or set in Setup.
 #ifndef CONFIG_BOX3_WEATHER_LAT
-#define CONFIG_BOX3_WEATHER_LAT "47.5322"
+#define CONFIG_BOX3_WEATHER_LAT ""
 #endif
 #ifndef CONFIG_BOX3_WEATHER_LON
-#define CONFIG_BOX3_WEATHER_LON "-122.2766"
+#define CONFIG_BOX3_WEATHER_LON ""
 #endif
 #ifndef CONFIG_BOX3_TIMEZONE
-#define CONFIG_BOX3_TIMEZONE "PST8PDT,M3.2.0,M11.1.0"
+#define CONFIG_BOX3_TIMEZONE "auto"
 #endif
 #ifndef CONFIG_BOX3_WEATHER_INTERVAL_MIN
 #define CONFIG_BOX3_WEATHER_INTERVAL_MIN 15
@@ -43,4 +45,4 @@
   "http://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s" \
   "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m" \
   "&daily=weather_code,temperature_2m_max,temperature_2m_min" \
-  "&timezone=America%%2FLos_Angeles&temperature_unit=%s&wind_speed_unit=%s"
+  "&timezone=auto&temperature_unit=%s&wind_speed_unit=%s"

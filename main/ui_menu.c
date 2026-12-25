@@ -1,16 +1,20 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // BOX3-Hub firmware — Copyright (C) 2026 Einnovoeg and contributors
 #include "ui_menu.h"
+#include "ui_theme.h"
 #include "app_state.h"
 #include "idle_screen.h"
 #include "home_clock.h"
-#include "weather_98118.h"
+#include "weather.h"
+#include "user_settings.h"
+#include "setup_screen.h"
 #include "sensors.h"
 #include "ir_remote.h"
 #include "battery.h"
 #include "usb_host.h"
 #include "usb_camera.h"
 #include "nettools.h"
+#include "evil_tools.h"
 #include "notify.h"
 #include "tv_player.h"
 #include "wifi_setup.h"
@@ -29,33 +33,70 @@ static const char *TAG = "ui";
 static lv_obj_t *s_scr = NULL;
 static base_type_t s_base = BASE_STANDALONE;
 static bool s_has_sd = false;
+static int s_page = 0;
+
+#define NUM_PAGES 3
+#define TILES_PER_PAGE 12
 
 static void on_tile(lv_event_t *e);
 static void cb_home(lv_event_t *e) { (void)e; app_state_set(UI_HOME); ui_menu_show_home(); }
 static void cb_drawer(lv_event_t *e) { (void)e; app_state_set(UI_MENU); ui_menu_show_drawer(); }
 static void cb_idle(lv_event_t *e) { (void)e; app_state_set(UI_IDLE); ui_menu_show_idle(); }
-static void cb_tools(lv_event_t *e) { on_tile(e); }
+static void cb_page(lv_event_t *e) {
+  int d = (int)(intptr_t)lv_event_get_user_data(e);
+  s_page = (s_page + d + NUM_PAGES) % NUM_PAGES;
+  ui_menu_show_drawer();
+}
 
 extern weather_t g_wx;
 
-static void show_text_screen(const char *title, const char *body) {
-  bsp_display_lock(0);
-  lv_obj_clean(s_scr);
-  lv_obj_t *t = lv_label_create(s_scr);
-  lv_label_set_text(t, title);
-  lv_obj_set_style_text_font(t, &lv_font_montserrat_16, 0);
-  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 8);
-  lv_obj_t *b = lv_label_create(s_scr);
-  lv_label_set_text(b, body);
-  lv_label_set_long_mode(b, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(b, 300);
-  lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 36);
-  lv_obj_t *back = lv_btn_create(s_scr);
-  lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -10);
-  lv_obj_t *bl = lv_label_create(back);
-  lv_label_set_text(bl, "< MENU (BOOT)");
-  lv_obj_add_event_cb(back, cb_drawer, LV_EVENT_CLICKED, NULL);
-  bsp_display_unlock();
+typedef struct {
+  const char *id;
+  const char *label;
+  const lv_image_dsc_t *icon;
+  uint8_t page;
+  uint32_t tint;
+} tile_t;
+
+static const tile_t s_tiles[] = {
+  // Page 0 — HUB: daily screens.
+  { "clock",    "Clock",    &ui_icon_clock,    0, UI_ACCENT },
+  { "weather",  "Weather",  &ui_icon_weather,  0, UI_AMBER  },
+  { "sensors",  "Sensors",  &ui_icon_sensors,  0, UI_GREEN  },
+  { "radar",    "Radar",    &ui_icon_radar,    0, UI_RED    },
+  { "tv",       "TV",       &ui_icon_tv,       0, UI_ACCENT },
+  { "music",    "Music",    &ui_icon_music,    0, UI_GREEN  },
+  { "radio",    "Radio",    &ui_icon_radio,    0, UI_AMBER  },
+  { "voice",    "Voice",    &ui_icon_voice,    0, UI_ACCENT },
+  { "files",    "Files",    &ui_icon_files,    0, UI_AMBER  },
+  { "web",      "Web",      &ui_icon_web,      0, UI_ACCENT },
+  { "wifi",     "WiFi",     &ui_icon_wifi,     0, UI_GREEN  },
+  { "camera",   "Camera",   &ui_icon_camera,   0, UI_ACCENT },
+  // Page 1 — TOOLS: diagnostics ported from Evil-M5Project + IR.
+  { "wifiscan", "Scan WiFi", &ui_icon_wifiscan, 1, UI_ACCENT },
+  { "channels", "Channels",  &ui_icon_channels, 1, UI_GREEN  },
+  { "openwifi", "Open WiFi", &ui_icon_open_wifi, 1, UI_AMBER },
+  { "deauth",   "Deauth",    &ui_icon_deauth,   1, UI_RED    },
+  { "probe",    "Probes",    &ui_icon_probe,    1, UI_AMBER  },
+  { "ble",      "Bluetooth", &ui_icon_ble,      1, UI_ACCENT },
+  { "hosts",    "Hosts",     &ui_icon_hosts,    1, UI_GREEN  },
+  { "portscan", "Ports",     &ui_icon_portscan, 1, UI_AMBER  },
+  { "ping",     "Ping",      &ui_icon_ping,     1, UI_ACCENT },
+  { "wardrive", "Wardrive",  &ui_icon_wardrive, 1, UI_AMBER  },
+  { "ir",       "IR",        &ui_icon_ir,       1, UI_ACCENT },
+  { "irlog",    "IR Log",    &ui_icon_irlog,    1, UI_MUTED  },
+  // Page 2 — SYSTEM.
+  { "usb",      "USB",      &ui_icon_usb,      2, UI_ACCENT },
+  { "sysinfo",  "System",   &ui_icon_sysinfo,  2, UI_GREEN  },
+  { "settings", "Setup",    &ui_icon_settings, 2, UI_AMBER  },
+  { "about",    "About",    &ui_icon_skull,    2, UI_ACCENT },
+  { "idle",     "Sleep",    &ui_icon_sleep,    2, UI_MUTED  },
+};
+#define TILE_COUNT ((int)(sizeof(s_tiles) / sizeof(s_tiles[0])))
+static const char *s_page_names[NUM_PAGES] = { "HUB", "TOOLS", "SYSTEM" };
+
+static void show_text_icon(const lv_image_dsc_t *icon, const char *title, const char *body) {
+  ui_text_page(s_scr, icon, title, body, cb_drawer, NULL);
 }
 
 static void sensor_detail(void) {
@@ -67,7 +108,7 @@ static void sensor_detail(void) {
     snprintf(buf, sizeof(buf),
       "No SENSOR devices.\n\nI2C scan:\n%s\nCheck: base seated?\nbase power toggle ON?\nreboot after docking.",
       scan);
-    show_text_screen("Sensors", buf);
+    show_text_icon(&ui_icon_sensors, "Sensors", buf);
     return;
   }
   snprintf(buf, sizeof(buf),
@@ -77,37 +118,26 @@ static void sensor_detail(void) {
     radar_enabled() ? "on" : "off", rd->secs_since_seen,
     battery_percent(), battery_voltage(), battery_present() ? "" : "(no batt)",
     s_has_sd ? "mounted" : "none", scan);
-  show_text_screen("Sensor Detail", buf);
+  show_text_icon(&ui_icon_sensors, "Sensor Detail", buf);
 }
 
 static void ir_screen(void) {
   char buf[640];
   if (!ir_has_sensor()) {
-    show_text_screen("IR Remote", "Need SENSOR base.\nTX39 RX38, 1-1.5m.\nLearn 4x ON/OFF then send.\nLog at /sdcard/ir_log.csv");
+    show_text_icon(&ui_icon_ir, "IR Remote",
+                   "Need SENSOR base.\nTX39 RX38, 1-1.5m.\nLearn 4x ON/OFF then send.\nLog at /sdcard/ir_log.csv");
     return;
   }
   uint16_t a, c; bool has = ir_load(&a, &c);
   char log[320]; ir_log_read(log, sizeof(log));
   snprintf(buf, sizeof(buf), "%s 0x%04x/0x%04x\n\n--- ir_log.csv tail ---\n%s",
            has ? "Saved" : "No code", a, c, log);
-  show_text_screen("IR + Logger", buf);
-  // Phase 2 buttons: LEARN / SEND / CLEAR wired to ir_learn/send + ir_log_event().
-}
-
-static void net_screen(void) {
-  wifi_ap_t aps[24]; int n = 0;
-  nettools_wifi_scan(aps, 24, &n);
-  nettools_wardrive_log(aps, n);
-  char buf[640]; int o = snprintf(buf, sizeof(buf), "Lawful only. %d APs (logged):\n", n);
-  for (int i = 0; i < n && i < 10 && o < 560; i++)
-    o += snprintf(buf + o, sizeof(buf) - o, "%s %ddBm ch%d\n", aps[i].ssid, aps[i].rssi, aps[i].channel);
-  o += snprintf(buf + o, sizeof(buf) - o, "\nPing/BLE/port-check from console.\nNo deauth/evil-twin/karma.");
-  show_text_screen("Net Tools", buf);
+  show_text_icon(&ui_icon_ir, "IR + Logger", buf);
 }
 
 static void on_tile(lv_event_t *e) {
   const char *id = (const char *)lv_event_get_user_data(e);
-  if (!id) id = "net";
+  if (!id) return;
   char buf[512];
   ESP_LOGI(TAG, "tile %s", id);
   if (!strcmp(id, "clock")) { app_state_set(UI_HOME); ui_menu_show_home(); }
@@ -115,51 +145,87 @@ static void on_tile(lv_event_t *e) {
   else if (!strcmp(id, "weather")) {
     char tmp[32], cond[128];
     weather_format(&g_wx, tmp, sizeof(tmp), cond, sizeof(cond));
-    snprintf(buf, sizeof(buf), "98118 Seattle\n%s\n%s\nUpdated %s", tmp, cond, g_wx.updated);
-    show_text_screen("Weather 98118", buf);
+    user_settings_t cfg;
+    user_settings_copy(&cfg);
+    const char *place = cfg.label[0] ? cfg.label : "Local";
+    snprintf(buf, sizeof(buf), "%s\n%s\n%s\nUpdated %s", place, tmp, cond,
+             g_wx.updated[0] ? g_wx.updated : "--");
+    show_text_icon(&ui_icon_weather, "Weather", buf);
   }
   else if (!strcmp(id, "sensors")) sensor_detail();
   else if (!strcmp(id, "radar")) {
     const radar_state_t *r = radar_state();
-    if (!r->present) show_text_screen("Radar", "Need SENSOR base.\nWake: approach -> HOME clock.\nSleep: 120s clear -> skull idle.");
-    else { snprintf(buf, sizeof(buf), "Radar %s\n%s\nLast seen %ds ago\n\nWake=person->HOME\nSleep=120s->IDLE art", r->person ? "PERSON" : "clear", radar_enabled() ? "enabled" : "disabled", r->secs_since_seen); show_text_screen("Radar", buf); }
+    if (!r->present)
+      show_text_icon(&ui_icon_radar, "Radar",
+                     "Need SENSOR base.\nWake: approach -> HOME clock.\nSleep: 120s clear -> skull idle.");
+    else {
+      snprintf(buf, sizeof(buf), "Radar %s\n%s\nLast seen %ds ago\n\nWake=person->HOME\nSleep=120s->IDLE art",
+               r->person ? "PERSON" : "clear", radar_enabled() ? "enabled" : "disabled", r->secs_since_seen);
+      show_text_icon(&ui_icon_radar, "Radar", buf);
+    }
   }
   else if (!strcmp(id, "ir")) ir_screen();
-  else if (!strcmp(id, "irlog")) { char lg[480]; ir_log_read(lg, sizeof(lg)); show_text_screen("IR Log", lg); }
-  else if (!strcmp(id, "usb")) { usb_host_init(); usb_list_status(buf, sizeof(buf)); show_text_screen("USB Host (DOCK)", buf); }
+  else if (!strcmp(id, "irlog")) { char lg[480]; ir_log_read(lg, sizeof(lg)); show_text_icon(&ui_icon_irlog, "IR Log", lg); }
+  else if (!strcmp(id, "usb")) { usb_host_init(); usb_list_status(buf, sizeof(buf)); show_text_icon(&ui_icon_usb, "USB Host (DOCK)", buf); }
   else if (!strcmp(id, "camera")) { bsp_display_lock(0); usb_camera_screen(s_scr); bsp_display_unlock(); }
   else if (!strcmp(id, "files")) {
-    show_text_screen("Files", s_has_sd ? "/sdcard: music/ *.mjpeg ir_log.csv wardrive.csv\n/spiffs: idle_*.jpg ir_log.csv\n+ web http://box3-hub.local/" : "No SD.\nSENSOR base uSD<=32GB.\n/spiffs idle art + web still up.");
+    show_text_icon(&ui_icon_files, "Files",
+      s_has_sd ? "/sdcard: music/ *.mjpeg ir_log.csv wardrive.csv\n/spiffs: idle_*.jpg ir_log.csv\n+ web http://box3-hub.local/"
+               : "No SD.\nSENSOR base uSD<=32GB.\n/spiffs idle art + web still up.");
   }
-  else if (!strcmp(id, "net")) net_screen();
   else if (!strcmp(id, "wifi")) wifi_setup_show_list();
   else if (!strcmp(id, "tv")) {
-    if (!tv_has_episodes()) show_text_screen("TV", "No .mjpeg on SD.\npython3 tools/convert_episodes.py -i ~/Videos -o /Volumes/SDCARD\nPlays MJPEG+PCM 15fps CRT shuffle.");
-    else { tv_play_async(); show_text_screen("TV", "Playing shuffled episodes.\nStatic between eps, CH OSD.\nSTOP via Voice/tile."); }
+    if (!tv_has_episodes())
+      show_text_icon(&ui_icon_tv, "TV",
+                     "No .mjpeg on SD.\npython3 tools/convert_episodes.py -i ~/Videos -o /Volumes/SDCARD\nPlays MJPEG+PCM 15fps CRT shuffle.");
+    else { tv_play_async(); show_text_icon(&ui_icon_tv, "TV", "Playing shuffled episodes.\nStatic between eps, CH OSD.\nSTOP via Voice/tile."); }
   }
   else if (!strcmp(id, "voice")) {
     voice_listen_async();
-    show_text_screen("Voice", voice_present() ? "Listening 6s...\nsay: menu/home/play/radio/tv/stop" : "No mic.\nBOOT-hold = push-to-talk (stub).");
+    show_text_icon(&ui_icon_voice, "Voice",
+                   voice_present() ? "Listening 6s...\nsay: menu/home/play/radio/tv/stop"
+                                   : "No mic.\nBOOT-hold = push-to-talk (stub).");
   }
   else if (!strcmp(id, "music")) { bsp_display_lock(0); mp3_screen(s_scr); bsp_display_unlock(); mp3_play_async(0); }
-  else if (!strcmp(id, "radio")) { bsp_display_lock(0); radio_screen(s_scr); bsp_display_unlock(); radio_play_async(0); }
+  else if (!strcmp(id, "radio")) { bsp_display_lock(0); radio_screen(s_scr); bsp_display_unlock(); }
   else if (!strcmp(id, "web")) {
     snprintf(buf, sizeof(buf), "Web files:\n%s\nbox3-hub.local\n\n/sdcard + /spiffs browse\n/dl?f=... download\nTV/Music/IR logs included", webfs_url());
-    show_text_screen("Web Server", buf);
+    show_text_icon(&ui_icon_web, "Web Server", buf);
   }
-  else if (!strcmp(id, "settings")) {
-    snprintf(buf, sizeof(buf), "ZIP %s\nTZ %s\nBase: %s SD:%d\nVol %d%% Audio:%s\nReboot after base swap!", CONFIG_BOX3_ZIPCODE, CONFIG_BOX3_TIMEZONE, base_name(s_base), s_has_sd, 70, audio_owner());
-    show_text_screen("Settings", buf);
-  }
+  else if (!strcmp(id, "settings")) setup_screen_show();
   else if (!strcmp(id, "about")) {
-    show_text_screen("About", "BOX3-Hub\nclock+wx98118+radar wake\nTV(M5S3 port)+voice+mp3\nradio+webfs+IRlog+UVC\nEvil *lawful-only*.");
+    show_text_icon(&ui_icon_skull, "About",
+      "BOX3-Hub\nESP32-S3-BOX-3 hub firmware\n\n"
+      "Author: Einnovoeg\n"
+      "github.com/Einnovoeg/BOX3-Hub\n"
+      "buymeacoffee.com/einnovoeg\n\n"
+      "Credits:\n"
+      "Evil-M5Project (MIT)\n"
+      "corem5s3-tv (GPL-3.0)\n"
+      "NoModem + ESP-SDR (AGPL/GPL)\n"
+      "Open-Meteo, Radio Browser\n"
+      "micro-mp3, LVGL, ESP-IDF, ESP-BSP\n\n"
+      "AGPL-3.0-or-later");
   }
+  // Evil-M5Project-derived tools
+  else if (!strcmp(id, "wifiscan")) evil_wifiscan_show(s_scr);
+  else if (!strcmp(id, "channels")) evil_channels_show(s_scr);
+  else if (!strcmp(id, "openwifi")) evil_openwifi_show(s_scr);
+  else if (!strcmp(id, "deauth")) evil_deauth_show(s_scr);
+  else if (!strcmp(id, "probe")) evil_probe_show(s_scr);
+  else if (!strcmp(id, "ble")) evil_ble_show(s_scr);
+  else if (!strcmp(id, "hosts")) evil_hosts_show(s_scr);
+  else if (!strcmp(id, "portscan")) evil_portscan_show(s_scr);
+  else if (!strcmp(id, "ping")) evil_ping_show(s_scr);
+  else if (!strcmp(id, "wardrive")) evil_wardrive_show(s_scr);
+  else if (!strcmp(id, "sysinfo")) evil_sysinfo_show(s_scr);
 }
 
 void ui_menu_init(base_type_t base, bool has_sd) {
   s_base = base; s_has_sd = has_sd;
   bsp_display_lock(0);
   s_scr = lv_scr_act();
+  ui_theme_init();
   bsp_display_unlock();
   app_state_set(UI_IDLE);
   ui_menu_show_idle();
@@ -169,8 +235,14 @@ void ui_menu_show_idle(void) {
   app_state_set(UI_IDLE);
   bsp_display_lock(0);
   idle_screen_show(s_scr);
-  // tap anywhere -> home; BOOT handled in main.c
-  lv_obj_add_event_cb(s_scr, cb_home, LV_EVENT_CLICKED, NULL);
+  // Tap anywhere -> home. The hit layer is a child, so it is removed with the
+  // next lv_obj_clean() and does not stack callbacks on the screen itself.
+  lv_obj_t *hit = lv_obj_create(s_scr);
+  lv_obj_remove_style_all(hit);
+  lv_obj_set_size(hit, UI_SCREEN_W, UI_SCREEN_H);
+  lv_obj_align(hit, LV_ALIGN_CENTER, 0, 0);
+  lv_obj_set_clickable(hit, true);
+  lv_obj_add_event_cb(hit, cb_home, LV_EVENT_CLICKED, NULL);
   bsp_display_unlock();
 }
 
@@ -179,46 +251,56 @@ void ui_menu_show_home(void) {
   notify_mark_read();
   bsp_display_lock(0);
   home_clock_show(s_scr);
-  lv_obj_t *m = lv_btn_create(s_scr);
-  lv_obj_align(m, LV_ALIGN_BOTTOM_LEFT, 8, -10);
-  lv_obj_t *l = lv_label_create(m); lv_label_set_text(l, "MENU");
-  lv_obj_add_event_cb(m, cb_drawer, LV_EVENT_CLICKED, NULL);
-  lv_obj_t *n = lv_btn_create(s_scr);
-  lv_obj_align(n, LV_ALIGN_BOTTOM_RIGHT, -8, -10);
-  lv_obj_t *l2 = lv_label_create(n); lv_label_set_text(l2, "SLEEP");
-  lv_obj_add_event_cb(n, cb_idle, LV_EVENT_CLICKED, NULL);
+  lv_obj_t *m = ui_button(s_scr, &ui_icon_menu, "MENU", UI_ACCENT, cb_drawer, NULL);
+  lv_obj_align(m, LV_ALIGN_BOTTOM_LEFT, 8, -8);
+  lv_obj_t *n = ui_button(s_scr, &ui_icon_sleep, "SLEEP", UI_AMBER, cb_idle, NULL);
+  lv_obj_align(n, LV_ALIGN_BOTTOM_RIGHT, -8, -8);
   bsp_display_unlock();
 }
 
 void ui_menu_show_drawer(void) {
   app_state_set(UI_MENU);
   bsp_display_lock(0);
-  lv_obj_clean(s_scr);
-  lv_obj_t *t = lv_label_create(s_scr);
-  lv_label_set_text(t, "BOX3-Hub  98118");
-  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 4);
-  static const char *ids[] = {"clock","weather","sensors","radar","ir","irlog","usb","camera","files","net","wifi","tv","voice","music","radio","web","settings","about","idle"};
-  static const char *lbl[] = {"Clock","Weather","Sensors","Radar","IR","IR Log","USB","Camera","Files","Net","WiFi","TV","Voice","Music","Radio","Web","Setup","About","Sleep"};
-  lv_obj_t *grid = lv_obj_create(s_scr);
-  lv_obj_set_size(grid, 310, 190);
-  lv_obj_align(grid, LV_ALIGN_TOP_MID, 0, 24);
-  lv_obj_set_layout(grid, LV_LAYOUT_GRID);
-  static int32_t col[] = {75, 75, 75, 75, LV_GRID_TEMPLATE_LAST};
-  static int32_t row[] = {36, 36, 36, 36, 36, LV_GRID_TEMPLATE_LAST};
-  lv_obj_set_grid_dsc_array(grid, col, row);
-  lv_obj_set_style_pad_all(grid, 2, 0);
-  for (int i = 0; i < 19; i++) {
-    lv_obj_t *b = lv_btn_create(grid);
-    lv_obj_set_grid_cell(b, LV_GRID_ALIGN_STRETCH, i % 4, 1, LV_GRID_ALIGN_STRETCH, i / 4, 1);
-    lv_obj_t *l = lv_label_create(b);
-    lv_label_set_text(l, lbl[i]);
-    lv_obj_center(l);
-    lv_obj_add_event_cb(b, on_tile, LV_EVENT_CLICKED, (void*)ids[i]);
+  lv_obj_t *c = ui_page_begin(s_scr, &ui_icon_skull, "BOX3-HUB", s_page_names[s_page], NULL, NULL);
+
+  // 4 x 3 icon tiles per page.
+  int shown = 0;
+  for (int i = 0; i < TILE_COUNT; i++) {
+    if (s_tiles[i].page != s_page) continue;
+    int col = shown % 4, row = shown / 4;
+    shown++;
+    if (row >= 3) break;
+    const tile_t *t = &s_tiles[i];
+    lv_obj_t *b = lv_btn_create(c);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_pos(b, 8 + col * 77, 2 + row * 60);
+    lv_obj_set_size(b, 72, 56);
+    lv_obj_set_style_bg_color(b, UI_COL(UI_SURFACE), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(b, 10, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, UI_COL(UI_BORDER), 0);
+    lv_obj_set_style_bg_color(b, UI_COL(UI_SURFACE2), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(b, UI_COL(t->tint), LV_STATE_PRESSED);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_scrollable(b, false);
+    lv_obj_add_event_cb(b, on_tile, LV_EVENT_CLICKED, (void *)t->id);
+    lv_obj_t *im = ui_icon(b, t->icon, 24, t->tint);
+    lv_obj_align(im, LV_ALIGN_TOP_MID, 0, 6);
+    lv_obj_t *l = ui_label(b, t->label, &lv_font_montserrat_10, UI_TEXT);
+    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -5);
   }
-  lv_obj_t *back = lv_btn_create(s_scr);
-  lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
-  lv_obj_t *bl = lv_label_create(back); lv_label_set_text(bl, "< HOME (BOOT)");
-  lv_obj_add_event_cb(back, cb_home, LV_EVENT_CLICKED, NULL);
+
+  // Bottom pager.
+  lv_obj_t *prev = ui_button(c, &ui_icon_back, "PREV", UI_ACCENT, cb_page, (void *)(intptr_t)-1);
+  lv_obj_align(prev, LV_ALIGN_TOP_LEFT, 8, 181);
+  lv_obj_t *next = ui_button(c, NULL, "NEXT", UI_ACCENT, cb_page, (void *)(intptr_t)1);
+  lv_obj_align(next, LV_ALIGN_TOP_RIGHT, -8, 181);
+  char pg[16];
+  snprintf(pg, sizeof(pg), "%d / %d", s_page + 1, NUM_PAGES);
+  lv_obj_t *pl = ui_label(c, pg, &lv_font_montserrat_10, UI_MUTED);
+  lv_obj_align(pl, LV_ALIGN_TOP_MID, 0, 189);
   bsp_display_unlock();
 }
 
@@ -243,5 +325,4 @@ void ui_menu_tick_1s(void) {
     home_clock_tick_1s();
     bsp_display_unlock();
   }
-  usb_camera_poll_1s();
 }

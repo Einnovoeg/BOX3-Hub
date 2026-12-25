@@ -9,20 +9,20 @@ menu "BOX3-Hub Configuration"
         default "mypassword"
 
     config BOX3_ZIPCODE
-        string "ZIP code label (display only)"
-        default "98118"
+        string "Location label for display (empty = auto-detect or none)"
+        default ""
 
     config BOX3_WEATHER_LAT
-        string "Weather latitude (98118 = Seattle)"
-        default "47.5322"
+        string "Weather latitude (empty = auto-detect from network)"
+        default ""
 
     config BOX3_WEATHER_LON
-        string "Weather longitude"
-        default "-122.2766"
+        string "Weather longitude (empty = auto-detect from network)"
+        default ""
 
     config BOX3_TIMEZONE
-        string "POSIX TZ string"
-        default "PST8PDT,M3.2.0,M11.1.0"
+        string "Timezone: auto (network UTC offset) or POSIX TZ like UTC0"
+        default "auto"
 
     config BOX3_WEATHER_USE_F
         bool "Use Fahrenheit/mph (else Celsius/km/h)"

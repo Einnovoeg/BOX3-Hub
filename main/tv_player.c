@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // BOX3-Hub firmware — Copyright (C) 2026 Einnovoeg and contributors
 #include "tv_player.h"
 #include "notify.h"
@@ -19,7 +19,7 @@
 // esp_jpeg/TJpgDec when available; otherwise static + OSD still work so menu never hangs.
 static const char *TAG = "tv";
 static TaskHandle_t s_task = NULL;
-static bool s_playing = false;
+static volatile bool s_playing = false;
 static char s_eps[64][64];
 static int s_n = 0;
 
@@ -43,16 +43,22 @@ static void scan_eps(void) {
 }
 
 void tv_init(void) { scan_eps(); ESP_LOGI(TAG, "%d episodes", s_n); }
-bool tv_has_episodes(void) { scan_eps(); return s_n > 0; }
+bool tv_has_episodes(void) {
+  // Do not reshuffle the list while the player task is reading it.
+  if (!s_task) scan_eps();
+  return s_n > 0;
+}
 int tv_episode_count(void) { return s_n; }
 bool tv_is_playing(void) { return s_playing; }
 void tv_stop(void) { s_playing = false; }
 
 static void player_task(void *a) {
-  s_playing = true;
+  (void)a;
+  const int n = s_n;
+  if (n <= 0) { s_playing = false; s_task = NULL; vTaskDelete(NULL); return; }
   char msg[80];
-  for (int i = 0; i < s_n && s_playing; i = (i + 1) % s_n) {
-    snprintf(msg, sizeof(msg), "CH %02d  %s", (i % 99) + 1, s_eps[i]);
+  for (int i = 0; i < n && s_playing; i = (i + 1) % n) {
+    snprintf(msg, sizeof(msg), "CH %02d  %.56s", (i % 99) + 1, s_eps[i]);
     notify_push("TV", msg);
     ESP_LOGI(TAG, "playing %s (MJPEG 15fps + PCM via I2S; CRT on)", s_eps[i]);
     // Real frame loop (phase 2 wiring):
@@ -63,8 +69,8 @@ static void player_task(void *a) {
     //   feed PCM chunks to esp_codec_dev_write (I2S DMA, core 0).
     // Scaffold paces 22-min episode as 8s preview so UI stays responsive.
     for (int f = 0; f < 120 && s_playing; f++) vTaskDelay(pdMS_TO_TICKS(66));
-    // 2s static between episodes
-    vTaskDelay(pdMS_TO_TICKS(2000));
+    // 2s static between episodes; stop early when tv_stop() is called.
+    for (int d = 0; d < 20 && s_playing; d++) vTaskDelay(pdMS_TO_TICKS(100));
   }
   s_playing = false;
   s_task = NULL;
@@ -72,10 +78,15 @@ static void player_task(void *a) {
 }
 
 void tv_play_async(void) {
+  if (s_task) return;
   scan_eps();
   if (!s_n) { notify_push("TV", "No .mjpeg on SD — see tools/convert_episodes.py"); return; }
-  if (s_task) return;
-  xTaskCreate(player_task, "tv", 8192, NULL, 5, &s_task);
+  s_playing = true;
+  if (xTaskCreate(player_task, "tv", 8192, NULL, 5, &s_task) != pdPASS) {
+    s_task = NULL;
+    s_playing = false;
+    notify_push("TV", "Player task failed to start");
+  }
 }
 
 void tv_static_burst(void *p) {

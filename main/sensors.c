@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // BOX3-Hub firmware — Copyright (C) 2026 Einnovoeg and contributors
 #include "sensors.h"
 #include "app_config.h"

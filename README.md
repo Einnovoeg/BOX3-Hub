@@ -4,33 +4,59 @@
   <img src="assets/icon.png" width="160" alt="BOX3-Hub icon">
 </p>
 
-Unified ESP32-S3-BOX-3 firmware: skull idle screen, radar wake, clock and
-weather, a tile menu, sensors, IR, WiFi tools, a TV player, internet radio,
-music, voice, a web file server, and a USB camera/host screen.
+All-in-one firmware for the **ESP32-S3-BOX-3**: skull idle screen, radar wake,
+clock and weather, an icon menu, sensors, internet radio, a web file server,
+and passive network and Bluetooth tools. A separate receive-only LTE cell
+scanner firmware lives in `apps/nomodem/`.
 
-**License:** GPL-3.0-or-later (see [LICENSE](LICENSE) and
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+**License:** AGPL-3.0-or-later. See [LICENSE](LICENSE) and
+[THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support%20this%20project-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/einnovoeg)
 
-> If this firmware helps you, you can support the work at
-> <https://buymeacoffee.com/einnovoeg>. Thank you!
+If this firmware helps you, you can support the work at
+<https://buymeacoffee.com/einnovoeg>. Thank you!
 
 ---
 
-## What it does
+## Features
 
-1. **IDLE** — fullscreen skull art from `/spiffs/idle_*.jpg` (default
-   `idle_oni.jpg`, alternate `idle_skulls.jpg`). Caption:
-   `RADAR STANDBY | approach to wake | BOOT = menu`.
-2. **Radar wake** (SENSOR base, GPIO21) — a person wakes the screen to
-   **HOME**. No person for 120 s returns to skull IDLE. Without a SENSOR base,
-   press BOOT to wake.
-3. **HOME** — clock, date, weather (Open-Meteo, default Seattle 98118),
-   room temperature/humidity, radar state, battery, notifications banner.
-4. **MENU** (19 tiles) — Clock, Weather, Sensors, Radar, IR, IR Log, USB,
-   Camera, Files, Net, WiFi, TV, Voice, Music, Radio, Web, Setup, About, Sleep.
-5. **BOOT button** — IDLE → HOME → MENU → HOME. Touch MENU/SLEEP does the same.
+- **IDLE:** fullscreen skull art from `/spiffs/idle_*.jpg`, with a drawn
+  fallback pattern when no picture is loaded.
+- **Radar wake:** with the SENSOR base, a person wakes the screen to HOME and
+  120 s without a person returns to IDLE. Without the SENSOR base, press BOOT
+  to wake.
+- **HOME:** large clock and date, weather card (Open-Meteo), room temperature
+  and humidity (AHT30), radar state, battery level, and notifications.
+- **MENU:** 29 icon tiles on three pages (HUB, TOOLS, SYSTEM) with PREV/NEXT.
+  - HUB: Clock, Weather, Sensors, Radar, TV, Music, Radio, Voice, Files, Web,
+    WiFi, Camera.
+  - TOOLS: Scan WiFi, Channels, Open WiFi, Deauth, Probes, Bluetooth, Hosts,
+    Ports, Ping, Wardrive, IR, IR Log.
+  - SYSTEM: USB, System, Setup, About, Sleep.
+- **WiFi:** scan, pick an SSID, type the password on screen, join, and save
+  to NVS. The saved network is used at boot.
+- **Clock and weather:** SNTP time sync after WiFi connects. When the timezone
+  is `auto` (default), the clock uses the network UTC offset. When the
+  weather location is empty, the hub asks `ip-api.com` for the city,
+  coordinates and UTC offset, saves them to NVS, then fetches the weather.
+  Open-Meteo's `utc_offset_seconds` keeps the clock right across daylight
+  saving. You can set the location and timezone in **SYSTEM > Setup**.
+- **Internet radio:** 569 plain-HTTP MP3 stations in 42 countries from
+  [Radio Browser](https://www.radio-browser.info/). Pick a country, then a
+  station. The hub opens the HTTP stream, skips ICY metadata, decodes MP3
+  with [micro-mp3](https://github.com/esphome-libs/micro-mp3) (Apache-2.0),
+  and plays it on the ES8311 speaker. Tap the playing station again to stop.
+  A stop can also come from another caller (`radio_stop()`), and a stop
+  pressed right after a start is honored before playback begins.
+- **Web files:** browse and download files from `/sdcard` and `/spiffs` at
+  `http://<ip>/` or `http://box3-hub.local/`. Optional HTTP Basic auth can be
+  set in menuconfig (`BOX3_WEB_USER` / `BOX3_WEB_PASS`).
+- **Network and Bluetooth tools** (passive or own-LAN only): Scan WiFi,
+  Channels, Open WiFi, Deauth Watch, Probe Watch, Hosts (ARP sweep), Ports
+  (gateway TCP check), Ping (ICMP), Bluetooth (BLE scan), Wardrive CSV log,
+  System info.
+- **Setup, About, Sleep, Notifications.**
 
 ### Bases
 
@@ -38,72 +64,64 @@ music, voice, a web file server, and a USB camera/host screen.
 |------|---------|
 | BOX-3 alone | IDLE art, clock/weather, menu UI, WiFi, web server, net tools |
 | DOCK | USB-A host screen (camera/disk/HID) and Pmod |
-| SENSOR | Radar wake, AHT30 temperature/humidity, IR TX/RX, SD card, 18650 battery ADC |
+| SENSOR | Radar wake, AHT30 temperature/humidity, IR TX/RX, SD card, 18650 battery |
 | BRACKET/BREAD | Pmod only |
 
 Reboot after changing the base. Do not hot-swap bases.
 
 ---
 
-## Current status: what works and what does not
+## Current status
 
-This is **version 1.0**. The UI, boot flow, and hardware detection are in
-place. Several media and host features are still stubs. Please read this list
-before you open an issue.
+This is **version 1.0.0**, a work in progress.
 
-### Works
+### Known bugs and limits
 
-- Boot, base detection (AHT30 on main or dock bus, SD probe), display and
-  touch startup, backlight.
-- IDLE skull art screen and HOME clock/date screen with navigation.
-- BOOT button and touch navigation: IDLE ↔ HOME ↔ MENU ↔ app screens.
-- Weather fetch from Open-Meteo over WiFi and display on HOME.
-- AHT30 room temperature/humidity polling; radar input sampling and
-  person/timeout state; 18650 battery voltage and percent on SENSOR base.
-- WiFi provisioning tile: scan, pick SSID, on-screen keyboard, join, save to
-  NVS; boot uses saved credentials first.
-- Web file server at `http://<ip>/` and `http://box3-hub.local/`:
-  browse and download files from `/sdcard` and `/spiffs`; optional HTTP Basic
-  auth (set `BOX3_WEB_USER` / `BOX3_WEB_PASS` in menuconfig).
-- Notifications center and banner.
-- SPIFFS mount, SD mount (SENSOR base), audio codec detection, audio lock.
-- File listing for TV episodes (`.mjpeg`), music (`.mp3`/`.wav`), and radio
-  presets.
-- IR code storage in NVS and IR event logging to `/sdcard/ir_log.csv`.
-- Legal-only WiFi scan and wardrive log, gateway ping, TCP port check.
-- Tools: `tools/convert_episodes.py` converts your own videos to the TV
-  player format.
-
-### Does not work yet (needs work)
-
-- **IR learn/send:** RMT channels start, but the NEC decoder/encoder is a stub.
-  Learn returns false; send transmits nothing.
-- **TV player:** UI starts and cycles a timed preview only. Real MJPEG frame
-  decode, PCM audio playback, CRT scanlines, and static are not wired.
-- **Music player:** track list and UI exist; audio decode/playback (WAV or
-  MP3) is not wired.
-- **Radio:** preset list exists; no stream download or MP3 decode playback.
-- **Voice assistant:** mic init and 6 s listen window exist; speech recognition
-  (ESP-SR wake word + commands) is not wired.
+- **IR learn/send:** RMT channels start, but the NEC decoder/encoder is still
+  a stub. Learn returns false and send transmits nothing.
+- **TV player:** the screen and timer run, but real MJPEG frame decode, PCM
+  audio, scanlines and static are not wired yet.
+- **Music player:** the track list works, but WAV/MP3 file playback is not
+  wired.
+- **Radio limits:** MP3 (Layer III) over plain HTTP only, from the built-in
+  list. AAC, HLS, HTTPS-only stations, search, and favourites are not
+  supported. A stream can be offline or change URL; the screen then shows
+  the HTTP or network error. Needs WiFi and the speaker.
+- **Bluetooth (BLE):** memory use was reduced and host memory moved to PSRAM
+  after scan start failures with WiFi active. If a scan still cannot start,
+  the screen shows the real error message. Please report it with the log.
+- **Voice assistant:** mic init and a 6 s listen window exist. Wake-word and
+  command recognition are not wired.
 - **USB host and camera:** the host stack starts from the USB screen, but
-  MSD/HID enumeration and UVC preview are not implemented. Plugging in the
-  USB host also disconnects the USB serial console (shared OTG pins).
-- **Net tools extras:** BLE scan is a stub. No port scanner UI.
-- **Web server:** upload (`POST /up`) and file delete are not implemented.
-  There is no HTTPS; use it only on a trusted LAN and set a web password.
-- **Weather/TLS:** weather uses plain HTTP to Open-Meteo. HTTPS is not
-  configured.
-- **Idle art:** the JPG decoder must be enabled in LVGL config for
-  `/spiffs/idle_*.jpg` to show. Otherwise the drawn fallback is used.
+  MSD/HID enumeration and UVC preview are not implemented. The USB host also
+  disconnects the USB serial console (shared pins).
+- **Net tools:** Host Scan only sees hosts that answer ARP in the local /24.
+  Port Scan checks 22 common TCP ports on the gateway only. Deauth and Probe
+  Watch are 5 s snapshots. BLE scan is receive-only. There are no deauth,
+  beacon-spam, evil-twin, karma, portal or handshake-capture modules.
+- **LTE scanner:** available only as the separate firmware in
+  `apps/nomodem/`, not as a hub tile. No LTE attach, SoftSIM, transmit, or
+  live I/Q streaming.
+- **RAM headroom:** about 84 KB of internal heap is free at boot. Large new
+  in-hub features may need PSRAM or removal of other features.
+- **Web server:** no upload, delete, or HTTPS. Use it only on a trusted LAN
+  and set a web password.
+- **Weather/TLS:** weather and location lookups use plain HTTP.
+- **Idle art:** `/spiffs/idle_*.jpg` needs the LVGL JPG decoder enabled. If
+  it is off, the drawn fallback is shown.
 - **DOCK vs BRACKET/BREAD detection:** both look the same in software.
-- **16 MB flash / OTA:** no OTA update path yet; flash over USB.
+- **16 MB flash / OTA:** no OTA update path. Flash over USB.
+- **Not verified on hardware in this release:** the final radio stop/start
+  changes and the About/README text changes were built, but not run on a
+  BOX-3. The earlier BLE fix also still needs a boot-log check on a unit
+  where it failed before. Please test and report results.
 
 ### Help wanted
 
 This project is shared so it can be improved. If you can fix an issue above,
-send a pull request or open an issue with details (board base, logs, steps).
-Contributions are welcome: bug fixes, hardware support, media decoders, voice,
-USB host, and documentation.
+please open a pull request or an issue with details (base, logs, steps).
+Contributions are welcome: bug fixes, hardware support, media decoders,
+voice, USB host, and docs.
 
 ---
 
@@ -111,68 +129,87 @@ USB host, and documentation.
 
 ### Requirements
 
-- ESP32-S3-BOX-3 with a USB-C **data** cable (power-only cables will not flash).
-- **ESP-IDF 5.4 or newer** (tested with ESP-IDF 5.4 branch and 6.x). Install
-  it outside the project, for example at `/opt/esp-idf`.
+- ESP32-S3-BOX-3 with a USB-C **data** cable (charge-only cables do not flash).
+- **ESP-IDF 5.4.x** (tested with 5.4.1). ESP-IDF 6.x has a conditional
+  `espressif/usb` dependency but is not verified. Install ESP-IDF outside the
+  project, for example at `/opt/esp-idf`.
 - Python 3.10+ (comes with ESP-IDF).
 - A FAT32 microSD card (32 GB or smaller) for SD features, optional.
-- For the TV converter only: `ffmpeg` on your PATH.
+- `ffmpeg` on your PATH, only for the TV converter.
 
-### ESP-IDF dependencies
+### Dependencies
 
-The project fetches these from the Espressif Component Registry using
-`main/idf_component.yml` and `dependencies.lock`:
+Fetched from the Espressif Component Registry using `main/idf_component.yml`
+and pinned in `dependencies.lock`:
 
-- `espressif/esp-box-3` (BSP, display, touch, codec, SD, buttons)
-- `espressif/cjson` (JSON parsing)
-- `espressif/mdns` (local hostname)
-- `espressif/usb` (USB host stack)
-- `lvgl/lvgl` (GUI, pulled in by the BSP)
-- `espressif/esp_lvgl_port`, `espressif/esp_codec_dev`, `espressif/i2c_bus`,
-  `espressif/button`, `espressif/aht30`, `espressif/sensor_hub`,
-  `espressif/icm42670`, `espressif/esp_lcd_touch*`, `espressif/esp_lcd_ili9341`,
-  `espressif/cmake_utilities` (pulled in transitively)
+- `espressif/esp-box-3` (display, touch, codec, SD, buttons)
+- `esphome/micro-mp3` (MP3 decoder for radio, Apache-2.0)
+- `espressif/cjson`, `espressif/mdns`
+- `espressif/usb` (ESP-IDF 6.x only; IDF 5.4 uses the built-in `usb`)
+- `lvgl/lvgl` and transitively `esp_lvgl_port`, `esp_codec_dev`, `i2c_bus`,
+  `button`, `aht30`, `sensor_hub`, `icm42670`, `esp_lcd_touch*`,
+  `esp_lcd_ili9341`, `cmake_utilities`
 
-Exact versions are pinned in `dependencies.lock`. The `managed_components/`
-folder is created automatically at build time; do not commit it.
+ESP-IDF provides FreeRTOS, WiFi, lwIP, mbedTLS, HTTP server and client, NVS,
+SPIFFS/FATFS, RMT, ADC and drivers. `managed_components/` is created at build
+time. Do not commit it.
 
-ESP-IDF itself provides FreeRTOS, WiFi, lwIP, mbedTLS, HTTP server/client,
-NVS, SPIFFS/FATFS, RMT, ADC, and drivers.
-
-### Build, flash, monitor
+### Build and flash
 
 ```bash
-# 1. Load ESP-IDF (path is an example; use your own ESP-IDF location)
 . /path/to/esp-idf/export.sh
-
-# 2. Go to the project
 cd /path/to/BOX3
-
-# 3. Configure (optional, first build does this automatically)
 idf.py set-target esp32s3
-idf.py menuconfig   # BOX3-Hub Configuration: WiFi, lat/lon, TZ, web auth
-
-# 4. Build and flash
+idf.py menuconfig   # optional: WiFi, lat/lon, TZ, web auth
 idf.py build
 idf.py -p /dev/cu.usbmodem* flash monitor
 ```
 
 Notes:
 
-- `sdkconfig` is **not** committed. It contains your WiFi credentials. Keep it
-  local.
-- The build target is `esp32s3`, flash size 16 MB, PSRAM OCT 80 MHz.
-- `spiffs/` (idle art) is built into the `spiffs` partition and flashes with
-  the firmware.
+- `sdkconfig` is not committed. It can hold your WiFi credentials.
+- Location and timezone can be changed on the device in **SYSTEM > Setup**
+  and apply without a rebuild. Defaults are empty label and location and
+  `auto` timezone. Enter a POSIX timezone (for example
+  `EST5EDT,M3.2.0,M11.1.0`) to turn auto-detect off, or `auto` / empty to
+  turn it back on.
+- Target is `esp32s3`, 16 MB flash, octal PSRAM at 80 MHz.
+- `spiffs/` idle art is built into the `spiffs` partition.
 - After flashing, press RESET or power-cycle the board.
+
+### LTE cell scanner (separate firmware)
+
+```bash
+. /path/to/esp-idf/export.sh
+cd apps/nomodem/apps/cell_scan
+idf.py set-target esp32s3
+idf.py build
+idf.py -p /dev/cu.usbmodem* flash monitor
+```
+
+This receive-only console firmware (`lte>` prompt) comes from
+[NoModem](https://github.com/jonathanmuller/NoModem) and its ESP-SDR driver
+(port of [ESPARGOS/esp-sdr](https://github.com/ESPARGOS/esp-sdr)).
+
+- `scan 1` scans band 1 (1.5 to 3 min). `scan` scans all bands it reaches
+  (about 7 min).
+- `selftest` checks the decoder with synthetic signals.
+- `lock <MHz>` shows a live signal meter. `xtal` shows the crystal correction.
+
+It is not a hub tile: the radio driver needs 192 KB of internal SRAM and CPU
+core 1, which the hub cannot spare. Flashing it replaces the hub in the first
+4 MB of flash; flash BOX3-Hub again to return. SD card and SPIFFS are kept.
+The build fails if any transmit symbol is linked (`no_tx.cmake`).
+Details and changes from upstream are in
+[apps/nomodem/README.txt](apps/nomodem/README.txt).
 
 ### SD card layout (FAT32)
 
 ```
 /sdcard/music/*.mp3 | *.wav
-/sdcard/*.mjpeg + *.pcm      (TV format, see below)
-/sdcard/ir_log.csv           (created on IR events)
-/sdcard/wardrive.csv         (created by Net tile scan)
+/sdcard/*.mjpeg + *.pcm      TV format (see below)
+/sdcard/ir_log.csv           created on IR events
+/sdcard/wardrive.csv         created by the Wardrive tool
 ```
 
 ### TV format and converter
@@ -184,52 +221,64 @@ Notes:
 python3 tools/convert_episodes.py -i ~/Videos -o /Volumes/SDCARD --fps 15 --quality 8
 ```
 
-Convert only video you own the rights to.
+Convert only videos you own the rights to.
 
 ### Project layout
 
 ```
 CMakeLists.txt / partitions.csv / sdkconfig.defaults
-main/        firmware sources (22 modules + headers)
-spiffs/      idle art flashed to the spiffs partition
-assets/      icon, prepared idle art (JPG + RGB565), source art
-tools/       convert_episodes.py
-LICENSE      GPL-3.0 text
-THIRD_PARTY_NOTICES.md
-CHANGELOG.md
+main/             firmware sources and headers, generated radio_stations.h
+apps/nomodem/     receive-only LTE cell scanner and ESP-SDR driver
+spiffs/           idle art flashed to the spiffs partition
+assets/           icon, UI icons (SVG), prepared idle art, source art
+tools/            convert_episodes.py, gen_ui_icons.py, gen_radio_stations.py
+LICENSE           AGPL-3.0 text
+THIRD_PARTY_NOTICES.txt
+CHANGELOG.txt
 ```
 
 ---
 
 ## Security notes
 
-- The optional web server runs over plain HTTP on your LAN. Set
-  `BOX3_WEB_USER` and `BOX3_WEB_PASS` in menuconfig before you enable it on a
-  shared network. With an empty user name the server is open to the LAN, as
-  configured.
+- The web server uses plain HTTP on your LAN. Set `BOX3_WEB_USER` and
+  `BOX3_WEB_PASS` in menuconfig before using it on a shared network. With an
+  empty user name the server is open to the LAN, as configured.
 - Downloads are limited to `/sdcard/` and `/spiffs/`. Path traversal is
   rejected.
-- WiFi credentials are stored in NVS and are not logged. The setup screen shows
-  the password while you type it, by design.
-- The firmware is for your own network and devices only. Network tools are
-  passive/legal-only. No deauth, evil-twin, karma, or similar features exist.
-- `sdkconfig`, `build/`, `managed_components/`, `AGENTS.md`, and session notes
-  are excluded from this repository by `.gitignore`.
+- WiFi credentials are stored in NVS and are not logged. The setup screen
+  shows the password while you type it, by design.
+- Weather, location lookup and radio streams use plain HTTP. When the weather
+  location is empty, the hub sends its public IP to `ip-api.com` for a coarse
+  city/offset lookup. Set the location in **SYSTEM > Setup** to avoid this.
+  Station data is fixed at build time; the Radio Browser directory is not
+  contacted at runtime.
+- Use the tools only on your own network and on devices you are authorized
+  to test. You are responsible for local radio and network laws.
+- `sdkconfig`, `build/`, `managed_components/`, `AGENTS.md`, and session
+  notes are kept out of the repository by `.gitignore`.
 
 ---
 
-## Known limitations of the license and credits
+## Licenses and credits
 
-BOX3-Hub includes a port of the TV player concept from
-[Martin78b/corem5s3-tv](https://github.com/Martin78b/corem5s3-tv) (GPL-3.0).
-For that reason the whole project is distributed under
-**GPL-3.0-or-later**. Full credits and component licenses are in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+BOX3-Hub is distributed under **AGPL-3.0-or-later**, Copyright (C) 2026
+Einnovoeg and contributors.
 
-## Buy Me a Coffee
+- [NoModem](https://github.com/jonathanmuller/NoModem) (AGPL-3.0-or-later) and
+  [ESPARGOS/esp-sdr](https://github.com/ESPARGOS/esp-sdr) (GPL-3.0-or-later),
+  with srsRAN 4G (AGPL-3.0), onomondo-uicc (GPL-3.0 / BSD-3-Clause) and
+  ESP-DSP (Apache-2.0): `apps/nomodem/`.
+- [Martin78b/corem5s3-tv](https://github.com/Martin78b/corem5s3-tv) (GPL-3.0):
+  TV player concept and file format.
+- [7h30th3r0n3/Evil-M5project](https://github.com/7h30th3r0n3/Evil-M5project)
+  (MIT): passive diagnostic tool concepts.
+- [Radio Browser](https://www.radio-browser.info/): station directory.
+- [micro-mp3](https://github.com/esphome-libs/micro-mp3) (Apache-2.0, Kevin
+  Ahrendt, forking the PacketVideo OpenCore decoder): radio MP3 decode.
+- [Open-Meteo](https://open-meteo.com/): weather data.
+- Espressif ESP-IDF, ESP-BSP, LVGL (MIT), cJSON (MIT) and other components
+  listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 
-If you like this project: <https://buymeacoffee.com/einnovoeg>
-
-## License
-
-GPL-3.0-or-later. Copyright (C) 2026 Einnovoeg and contributors.
+Full credits and license texts are in
+[THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) and `apps/nomodem/`.

@@ -1,7 +1,8 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // BOX3-Hub firmware — Copyright (C) 2026 Einnovoeg and contributors
 #pragma once
-#include "weather_98118.h"
+#include <stdbool.h>
+#include "weather.h"
 #include "base_detect.h"
 // Home clock screen: time/date/weather/animation/status. Owned by ui_menu router.
 void home_clock_show(void *parent_is_lv_obj); // pass lv_obj_t* screen

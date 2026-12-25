@@ -1,6 +1,7 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // BOX3-Hub firmware — Copyright (C) 2026 Einnovoeg and contributors
 #pragma once
+#include <stdbool.h>
 #include "base_detect.h"
 // App router: IDLE (skull wallpaper) <-> HOME (clock/wx) <-> MENU drawer + app screens.
 // Radar wakes IDLE->HOME; BOOT/main button: IDLE->HOME->MENU->HOME.

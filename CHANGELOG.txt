@@ -1,0 +1,262 @@
+# Changelog
+
+## 1.0.0 — 2026-12-25
+
+### Added
+
+- Radio directory grouped by country: 569 plain-HTTP MP3 stations in 42
+  countries, generated from the community [Radio Browser](https://www.radio-browser.info/)
+  directory by `tools/gen_radio_stations.py` into `main/radio_stations.h`.
+  The Radio screen now shows a country list, then the stations for the chosen
+  country.
+- Real internet radio playback (`main/radio.c`, `main/audio_out.c`,
+  `main/mp3_stream.cpp`): tapping a station opens the HTTP stream (follows
+  redirects, skips ICY metadata blocks), decodes MP3 frames with the
+  Apache-2.0 `esphome/micro-mp3` decoder and plays 16-bit stereo PCM on the
+  ES8311 speaker. The station screen shows `Tuning ...`, `Playing ...` or the
+  reason for a failure; tapping the playing station again stops it, and
+  `radio_stop()` stops it from other callers. New PCM stream helpers in
+  `audio_out.c` (`audio_open_stream`, `audio_write_pcm`, `audio_close_stream`)
+  reopen the codec and I2S clock at the stream's sample rate and re-apply the
+  saved volume.
+- Network auto-setup: when weather latitude/longitude are empty, the hub asks
+  `ip-api.com` once after Wi-Fi connects for the city, coordinates and UTC
+  offset, saves them to NVS, and fetches weather. Open-Meteo's
+  `utc_offset_seconds` keeps the clock right across daylight saving changes.
+- New default timezone is `auto` (network UTC offset). If the clock is set to
+  `auto`, SNTP restarts on every Wi-Fi connect, and the sync log now shows the
+  local date, time and zone. A one-time migration changes the old stored
+  `UTC0` default to `auto`.
+
+### Fixed
+
+- Clock showed UTC instead of local time after joining Wi-Fi. The clock now
+  uses the network UTC offset automatically (or the POSIX timezone set in
+  SYSTEM > Setup) and logs the synced local time.
+- Weather stayed empty after joining Wi-Fi. The hub now detects the location
+  from the network when latitude/longitude are empty, and the Setup screen
+  explains the auto-detect behavior.
+- Bluetooth (BLE) scan could fail to start after Wi-Fi was active. NimBLE now
+  keeps its host memory in PSRAM, Wi-Fi/lwIP buffers may use PSRAM, the BLE
+  controller activity slots are reduced to 1, and the NimBLE memory pool is
+  smaller. The first scan waits up to 8 s for the host, retries once if the
+  radio is busy, and the Bluetooth screen now shows the real failure reason
+  instead of "Check the NimBLE config".
+- About screen text cleaned up: removed the stale passive-scan/deauth note,
+  added the GitHub repository URL, the support link, and credits for all used
+  third-party projects.
+
+- Radio stop/start hardening (`main/radio.c`): a mutex now serializes
+  `radio_play_async()` and `radio_stop()`, the stop flag is cleared before the
+  mutex is taken so a running stream stops at once, and the stream task
+  checks the stop flag before any network or speaker work. Read timeouts are
+  250 ms with a 10 s stall limit; connect attempts are 1 s each and redirects
+  use one attempt. The read and connect loops were simplified.
+- Removed the temporary boot-time BLE self-test (`TEMP BLE DIAG`) from
+  `main/main.c`.
+- Docs: `CHANGELOG`, `THIRD_PARTY_NOTICES` and `apps/nomodem` readmes are now
+  `.txt` files, so `README.md` is the only Markdown file. Removed a stale
+  reference to an image that is not in the repository.
+
+### Changed
+
+- Opening the Radio tile no longer starts the first station automatically.
+- Removed the remaining old default location strings from `CHANGELOG.txt`.
+
+## 1.0.0-beta.3 — 2026-12-24
+
+Receive-only LTE cell scanner + ESP-SDR radio firmware from NoModem, added as
+a separate firmware; project relicensed to AGPL-3.0-or-later.
+
+### Added
+
+- `apps/nomodem/`: vendored receive-only subset of
+  [NoModem](https://github.com/jonathanmuller/NoModem) (AGPL-3.0-or-later,
+  commit `5fafc6b5`): `apps/cell_scan` LTE cell scanner plus the ESP-SDR
+  ESP32-S3 radio driver (`components/esp_sdr`), sdr_os, lte_phy, lte20, phy10,
+  lte_ue, lte_netif and board_xtal components. The `no_tx.cmake` post-build
+  check confirms the image has no transmit entry points.
+- Pinned third-party files from ESP-SDR, srsRAN 4G, onomondo-uicc and ESP-DSP
+  with their license files and `UPSTREAM.txt` records.
+- `apps/nomodem/README.txt`: usage, limitations, legal/privacy notes, credits
+  and the list of changes from upstream.
+- Compatibility patches so the scanner builds with ESP-IDF 5.4.1 on a path
+  with spaces: component names, `CMPLXF`/`EKEYREJECTED` fallbacks, lwIP input
+  callback return type, and force-include options.
+- On-screen **SYSTEM > Setup** editor for optional location label, weather
+  latitude/longitude, and POSIX timezone. Values are checked, saved to NVS
+  (`box3_cfg`), and applied live to the clock and weather without a rebuild;
+  defaults stay neutral (empty label/location, `UTC0`).
+
+### Changed
+
+- Project license changed from GPL-3.0-or-later to **AGPL-3.0-or-later**
+  because NoModem is AGPL-3.0 and srsRAN is AGPL-3.0 (GPLv3/AGPLv3 section 13
+  allows combining the GPL-3.0-or-later ESP-SDR driver). `LICENSE` replaced
+  with the AGPL-3.0 text and SPDX headers in `main/` and `tools/` updated.
+- `THIRD_PARTY_NOTICES.txt` and `README.md` updated with NoModem, ESP-SDR,
+  srsRAN, onomondo-uicc and ESP-DSP credits and license locations.
+- Removed the hard-coded personal location defaults (postal code, city,
+  latitude, longitude and Pacific time zone) from Kconfig, code, docs and
+  file names. The weather module files no longer carry a postal code in
+  their names. Defaults are neutral: empty location label, empty latitude/longitude
+  (auto-detected or set in SYSTEM > Setup or menuconfig), and an automatic
+  time zone; Open-Meteo now uses `timezone=auto`. Radio preset names and
+  comments no longer mention a city.
+
+### Fixed
+
+- LTE scanner start failure `-12` (ENOMEM) on the BOX-3: the large scan burst
+  buffer (`scan.c`) and the PSS search buffers (`pss.c`) now use one shared
+  16-byte-aligned helper, `scan_buf_alloc()` in
+  `apps/nomodem/apps/cell_scan/main/scan_alloc.h`. It allocates from PSRAM
+  when the board has it, with internal RAM as fallback. The header keeps an
+  `ESP_PLATFORM` guard so the PC build of `pss.c` uses the standard
+  `aligned_alloc()`. This keeps the small internal heap unfragmented and
+  gives explicit error logs on a failed start.
+- `scan_init()` now frees the 1 MS/s burst buffer and the PSS search buffers
+  if `pss_init()` or the PHY worker start fails, and clears the buffer
+  pointers, so a failed start holds no memory and leaves no stale pointers.
+- BOX3-Hub could crash-loop at boot on the BOX-3 because the stock 64 KB
+  LVGL draw buffer no longer fit in internal RAM ("Not enough memory for
+  LVGL buffer (buf1)"). The hub now starts the display with a 12.8 KB
+  single buffer (320 × 20, 16-bit pixels) on the internal DMA heap.
+- Wi-Fi scanning could return no networks: the hub connected at boot to the
+  placeholder `myssid`/`mypassword`, leaving the station in a connect loop
+  that blocked scans and stopped time sync. The hub now connects only with
+  saved credentials or a real menuconfig SSID/password, retries a failed
+  connection after 6 s, allows open networks, and cancels a pending join
+  attempt before a scan if needed. Verified on the BOX-3: a scan found 16 APs.
+- Wi-Fi reconnect and SNTP notification are thread-safe now. The reconnect
+  timer callback was replaced by an event-driven task that pauses during
+  scans/joins and restores the old Wi-Fi config after a failed join. The SNTP
+  callback now only sets an event bit; logging and notifications run in the
+  1-second task.
+- The HOME clock showed the 1970 epoch time when no network was joined. It
+  now shows `--:--` with "waiting for WiFi time" until SNTP sets the clock,
+  and logs/notifies when the time syncs.
+- The BLE scan tile is now labeled "Bluetooth" on TOOLS page 2 (verified on
+  the BOX-3: scan found 16 BLE devices). The About screen license text now
+  says AGPL-3.0-or-later.
+
+### Verified on hardware (2026-12-23, ESP32-S3-BOX-3)
+
+- Rebuilt scanner image `0x68320` (426,784 bytes, shared `scan_alloc.h` helper
+  and band-range lookup) flashed to the verified BOX-3 (ESP32-S3, 16 MB
+  flash, 16 MB octal PSRAM); the `no_tx` post-build check passed.
+- `selftest` passed: 30 synthetic cells, 0 wrong; noise only: 0 phantoms of
+  10; per burst: search 52 ms, identify 504 ms.
+- `scan 23` completed with 0 cells: 2180.0–2200.0 MHz, 201 points (0 not
+  tunable), 69 s, no errors.
+- `scan 4` completed with 0 cells: 2110.0–2155.0 MHz, 451 points (0 not
+  tunable), 155 s, no errors.
+- Heap after `scan 4`: 74,440 bytes internal free (largest block 31,744),
+  16,709,116 bytes PSRAM free.
+- Earlier image `0x682d0` (426,704 bytes) covered the other reachable FDD
+  bands: `scan 1` completed with 0 cells (601 points, 0 not tunable, 207 s,
+  no errors); all other reachable FDD bands also found 0 cells: band 2
+  (601 points, 207 s), band 3 at 1840–1880 MHz (401 points, 138 s), band 7
+  (701 points, 242 s), band 30 (101 points, 35 s), band 70 (250 points,
+  86 s), 1970–1995 MHz (251 points, 87 s) and 2170–2200 MHz (301 points,
+  104 s).
+- `diag 2140`: power -42.7 dBFS, floor 0.076, no PSS peak (normal capture).
+- Heap after those scans: 74,772 bytes internal free, 16,709,116 bytes PSRAM
+  free.
+- No real LTE cell was heard at the test location. The selftest shows the
+  search path works; the likely cause is the built-in 2.4 GHz BOX-3 PCB
+  antenna (no external connector) or missing in-band coverage. Not a firmware
+  failure.
+
+### Not verified
+
+- No real LTE cell was heard, so cell identification (MIB/SIB1) and the
+  crystal correction store against a live cell were not exercised on
+  hardware.
+- The scanner is not linked into the BOX3-Hub image: the radio driver reserves
+  192 KB of internal SRAM and CPU core 1, while the hub has about 84 KB of
+  internal heap free and its static data overlaps that range.
+
+## 1.0.0-beta.2 — 2026-12-23
+
+UI revamp with icons and graphics, plus passive diagnostic tools adapted from
+Evil-M5Project. Built with ESP-IDF 5.4.1; hardware flashing and on-device
+testing were not done because the BOX-3 was not connected.
+
+### Added
+
+- Dark CRT theme (`main/ui_theme.c`): shared top bar, cards, lists, pill
+  buttons, signal bars, locked 320x240 layout.
+- 36 original 32x32 tinted icons (`assets/icons/*.svg`, `main/ui_icons.c`,
+  generated by `tools/gen_ui_icons.py`).
+- Paged 4x3 icon tile drawer (HUB, TOOLS, SYSTEM; PREV/NEXT pager).
+- Restyled HOME dashboard (weather card, room card, radar card, battery and
+  notification status strip, ticker, MENU/SLEEP buttons) and IDLE screen
+  (themed standby overlay, drawn skull fallback).
+- Evil-M5Project-derived tools (`main/evil_tools.c`, `main/ble_scan.c`):
+  Scan WiFi, Channels, Open WiFi, Deauth Watch, Probe Watch, Hosts, Ports,
+  Ping, BLE, Wardrive, System Info. Passive/lawful subset only.
+- Real ICMP ping (`nettools_ping_host`) with request/reply/loss and timing;
+  WiFi scan entries now carry BSSID and a hidden-SSID flag.
+- NimBLE enabled (`CONFIG_BT_ENABLED`, `CONFIG_BT_NIMBLE_ENABLED`), `bt` and
+  `spi_flash` added to main REQUIRES.
+- Evil-M5Project MIT credit and license text in `THIRD_PARTY_NOTICES.txt`.
+
+### Changed
+
+- Replaced deprecated LVGL `lv_obj_add_flag` / `lv_obj_remove_flag` calls with
+  typed setters (`lv_obj_set_scrollable`, `lv_obj_set_clickable`).
+- HOME clock is now left-aligned with cards instead of a centered stack.
+- Removed the unused `nettools_ble_scan` stub.
+
+### Not verified
+
+- Not flashed or tested on hardware: no BOX-3 USB serial device was present.
+- UI screens were not viewed on a display or checked with the unslop detector
+  (it targets web/mobile stacks).
+
+## 1.0.0-beta.1 — 2026-12-23
+
+First public release of BOX3-Hub.
+
+### Added
+
+- Unified ESP32-S3-BOX-3 firmware with IDLE skull art, HOME clock/weather,
+  and a 19-tile MENU drawer.
+- Base detection (standalone, DOCK, SENSOR) using AHT30, SD, and radar probes.
+- Radar wake/sleep flow: person wakes to HOME, 120 s clear returns to IDLE.
+- BOOT button and touch navigation between IDLE, HOME, MENU, and app screens.
+- Weather fetch from Open-Meteo with configurable latitude/longitude, units,
+  timezone, and refresh interval.
+- AHT30 room temperature/humidity polling, radar input sampling, 18650 battery
+  ADC reading, SD card mount.
+- WiFi provisioning screen: scan, pick SSID, on-screen keyboard, join, NVS save.
+- Web file server with directory listing and download for `/sdcard` and
+  `/spiffs`, mDNS `box3-hub.local`, and optional HTTP Basic auth.
+- Notification center with banner and bell count.
+- TV player UI, music player UI, radio preset UI, voice listen window, and
+  IR/RMT initialization (media and decode features are still stubs; see
+  README).
+- IR NVS storage and CSV event log, legal-only WiFi scan/wardrive log,
+  gateway ping, TCP port check.
+- `tools/convert_episodes.py` for the TV `.mjpeg` + `.pcm` format.
+- Project icon, GPL-3.0 license, third-party notices, README, this changelog.
+
+### Security
+
+- Web server downloads restricted to `/sdcard/` and `/spiffs/`; path traversal
+  and backslash paths are rejected.
+- HTML output escaped and download URLs percent-encoded.
+- Optional HTTP Basic auth implemented for the web server (constant-time
+  compare) when `BOX3_WEB_USER` is set.
+- Safer string handling (`strlcpy`, bounded `snprintf`) for WiFi credentials,
+  SSIDs, and episode names.
+- `sdkconfig` (may hold credentials), build output, managed components, agent
+  notes, and session notes excluded from the repository.
+
+### Known issues
+
+- IR NEC learn/send, TV/video/audio playback, MP3/WAV playback, internet radio
+  streaming, ESP-SR voice recognition, USB MSD/HID/UVC, and web upload/delete
+  are not implemented yet. (BLE scan is implemented as of 1.1.0.)
+- Weather uses plain HTTP; web server has no HTTPS.
+- Idle JPG art requires the LVGL JPG decoder; fallback glyph is used otherwise.
